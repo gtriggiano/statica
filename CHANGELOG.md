@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/gtriggiano/statica/compare/v1.2.1...v1.3.0) (2026-11-29)
+
+
+### Features
+
+* serve paths without an extension from their .html page ([#35](https://github.com/gtriggiano/statica/issues/35)) ([b47ce24](https://github.com/gtriggiano/statica/commit/b47ce2473a224a4e30f10c57a01949130b7ae9e6))
+
 ## [1.2.1](https://github.com/gtriggiano/statica/compare/v1.2.0...v1.2.1) (2026-11-28)
 
 
