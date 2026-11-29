@@ -825,7 +825,15 @@ A regular expression in [RE2 syntax](https://pkg.go.dev/regexp/syntax) that the 
 **Default:** `index.html`\
 **Allowed:** nonempty; a single filename
 
-Name of the directory index object. A request path ending in `/` reads `<path><index>`. A path without the trailing slash, whose own object does not exist while `<path>/<index>` does, gets 308 Permanent Redirect to the path with a slash, query kept ([from path to object](../architecture/request-flow.md#from-path-to-object)). A single filename: no `/`, not `.` or `..`, no `\` or control characters ([Provide index files](../guide/publishing.md#provide-index-files)).
+Name of the directory index object. A request path ending in `/` reads `<path><index>`. A path without the trailing slash, whose own object and [`implicit_extension`](#implicit-extension) object do not exist while `<path>/<index>` does, gets 308 Permanent Redirect to the path with a slash, query kept ([from path to object](../architecture/request-flow.md#from-path-to-object)). A single filename: no `/`, not `.` or `..`, no `\` or control characters ([Provide index files](../guide/publishing.md#provide-index-files)).
+
+## `implicit_extension`
+
+**Type:** string\
+**Default:** `html`\
+**Allowed:** `html`, `htm` or `off`
+
+Extension of the page that a request path without a trailing slash names when its own object does not exist. statica then reads `<path>.html`, or `<path>.htm`, before `<path>/<index>`: `/guide` serves the object `guide.html` with 200, as static site generators expect when they publish `guide.html` and link to `/guide`. A path that already ends with the extension, in any case, such as `/guide.html` or `/GUIDE.HTML`, skips this candidate, and so does every path with `off` ([from path to object](../architecture/request-flow.md#from-path-to-object); [Serve pages without their extension](../guide/publishing.md#serve-pages-without-their-extension)).
 
 ## `not_found`
 
@@ -975,7 +983,7 @@ RE2 regular expression that the whole decoded value must match: statica anchors 
 
 Answers with a redirect for an object that declares a destination in its `x-amz-website-redirect-location` metadata, as S3 website hosting does ([website redirects](../architecture/request-flow.md#website-redirects); [Redirect with object metadata](../guide/redirects.md#redirect-with-object-metadata)). With this block:
 
-- The redirect applies to the object at the exact key of a request and to an index object, including the index object of a path without a trailing slash, which then gets this redirect instead of the 308 that adds the slash. It never applies to the SPA shell or the `not_found` object.
+- The redirect applies to the object at the exact key of a request, to the [`implicit_extension`](#implicit-extension) object of a path and to an index object, including the index object of a path without a trailing slash, which then gets this redirect instead of the 308 that adds the slash. It never applies to the SPA shell or the `not_found` object.
 - The response has the configured status, a `Location` header and `Cache-Control: no-store`, whatever the request's conditional and `Range` headers.
 - With precompressed variants, the metadata of the canonical object applies, whichever variant the request accepts.
 - The destination is a local absolute path, such as `/docs/new/`, or an `https://` URL with an optional [port](#ports), path, query and fragment. Any other value, such as an `http://` URL, a relative reference like `new/` or `//example.com/`, credentials, characters not allowed in a URL or more than 8 KiB, is ignored: the request is answered as without this block.
@@ -1029,13 +1037,13 @@ Whether an `https://` destination can name another host than the request's. With
 | [`client_redirects.query`](#client-redirects-query) | string | `preserve` | `drop` or `preserve` |
 | [`client_redirects.external`](#client-redirects-external) | boolean | `false` |  |
 
-Answers with a redirect for an index object that is an HTML redirect page: a page that sends browsers to another URL with a meta refresh or a script, as static site generators publish for moved pages ([redirect pages](../architecture/request-flow.md#redirect-pages); [Redirect with HTML pages](../guide/redirects.md#redirect-with-html-pages)). With this block:
+Answers with a redirect for an index object or an [`implicit_extension`](#implicit-extension) object that is an HTML redirect page: a page that sends browsers to another URL with a meta refresh or a script, as static site generators publish for moved pages ([redirect pages](../architecture/request-flow.md#redirect-pages); [Redirect with HTML pages](../guide/redirects.md#redirect-with-html-pages)). With this block:
 
-- statica looks for a redirect in the index object of a path that ends in `/`, and in the index object behind the 308 that adds the slash, when its `Content-Type` is `text/html`, it has no `Content-Encoding`, and it is not empty and not larger than `max_object_bytes`. It never does for the object at an exact key, the SPA shell or the `not_found` object.
+- statica looks for a redirect in the index object of a path that ends in `/`, in the index object behind the 308 that adds the slash, and in the `implicit_extension` object of a path, when its `Content-Type` is `text/html`, it has no `Content-Encoding`, and it is not empty and not larger than `max_object_bytes`. It never does for the object at an exact key, the SPA shell or the `not_found` object.
 - When the page declares a redirect, as [`detect`](#client-redirects-detect) describes, the response has the configured status, a `Location` header and `Cache-Control: no-store`, for a `GET` and a `HEAD`, whatever the conditional and `Range` headers of the request. A path without a trailing slash gets this redirect instead of the 308.
 - A [website redirect](#website-redirects) of the same object comes first.
 - With precompressed variants, the canonical object decides, whichever variant the request accepts.
-- A relative destination, such as `../new/`, is resolved against the URL of the page: the request path, with its trailing slash. The result must be a local absolute path or an `https://` URL, as for `website_redirects`. Any other destination is ignored and the page is served as stored: for example an `http://` URL, or a destination with a space or a non-ASCII character. So is a destination that leads back to the page, such as `./` or `#top`: the page's own path, with or without its trailing slash, unless it has a query other than the request's.
+- A relative destination, such as `../new/`, is resolved against the URL of the page: the request path, with its trailing slash for an index object. The result must be a local absolute path or an `https://` URL, as for `website_redirects`. Any other destination is ignored and the page is served as stored: for example an `http://` URL, or a destination with a space or a non-ASCII character. So is a destination that leads back to the page, such as `#top`, or `./` in an index object: the page's own path, and for an index object that path without its trailing slash, unless it has a query other than the request's.
 - A page with a `<base>` element that has an `href`, an `<svg>` or `<math>` element, or a `<![CDATA[` section is served as stored.
 
 ```yaml [config.yaml]
@@ -1081,7 +1089,7 @@ The [`redirect`](./logs.md#redirect) field of the access log names what originat
 **Default:** `8KiB`\
 **Allowed:** positive; at most `64KiB`
 
-Largest index object that statica reads to look for a redirect. A larger object is served as stored, without being read for it. The limit bounds the memory and the work that statica spends on a page.
+Largest page that statica reads to look for a redirect. A larger object is served as stored, without being read for it. The limit bounds the memory and the work that statica spends on a page.
 
 ### `client_redirects.query`
 

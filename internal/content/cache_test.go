@@ -447,7 +447,7 @@ func TestCacheAvoidsOriginReads(t *testing.T) {
 				t.Fatalf("404 status %d", w.status)
 			}
 		}
-		if calls := origin.take(); len(calls) != 2 {
+		if calls := origin.take(); len(calls) != 3 {
 			t.Fatalf("a repeated 404 reached the origin: %q", calls)
 		}
 	})
@@ -464,7 +464,7 @@ func TestCacheAvoidsOriginReads(t *testing.T) {
 				shell++
 			}
 		}
-		if shell != 1 || len(calls) != 7 { // the shell, and two confirmed misses per new route
+		if shell != 1 || len(calls) != 10 { // the shell, and three confirmed misses per new route
 			t.Fatalf("SPA routes read %q", calls)
 		}
 	})

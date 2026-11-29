@@ -50,7 +50,7 @@ On AWS, objects encrypted with SSE-KMS also need `kms:Decrypt` on their key. Wit
 
 Without `s3:ListBucket` on the bucket, AWS answers 403 Forbidden instead of 404 Not Found for an object that does not exist. Every 403 counts as a denial, not as a missing object, so with this minimal policy:
 
-- `/guide` is no longer redirected to `/guide/`;
+- `/guide` no longer serves `guide.html` and is no longer redirected to `/guide/`;
 - the custom 404 page and the single-page-app fallback are never used;
 - every request for a missing URL is logged at `error` level with `error_class=origin_denied`, and reaches the origin each time, because a denial is never cached;
 - a missing [origin health](./health-checks.md#choose-the-key) key gives the result `denied`, and `statica config check-origin` reports `access denied` for a missing key.
@@ -129,7 +129,7 @@ s3:
 | [`s3.read_idle_timeout`](../reference/configuration.md#s3-read-idle-timeout) | `30s` | The longest wait for body data from the origin. |
 | [`server.response_header_timeout`](../reference/configuration.md#server-response-header-timeout) | `30s` | Every attempt of a request together, and the whole `config check-origin` run. |
 
-For a distant or slow provider, raise `s3.response_header_timeout`, and keep `s3.max_attempts` times its value below both [`cache.fill_timeout`](../reference/configuration.md#cache-fill-timeout), the limit of a shared read into the memory cache, and `server.response_header_timeout`, so that the last attempt can finish before the request answers 504 Gateway Timeout. A request can read several keys one after the other (the exact key, the index object, precompressed variants, the single-page-app shell, the 404 page), all within the same `server.response_header_timeout` ([Timeouts and long downloads](../architecture/timeouts.md)).
+For a distant or slow provider, raise `s3.response_header_timeout`, and keep `s3.max_attempts` times its value below both [`cache.fill_timeout`](../reference/configuration.md#cache-fill-timeout), the limit of a shared read into the memory cache, and `server.response_header_timeout`, so that the last attempt can finish before the request answers 504 Gateway Timeout. A request can read several keys one after the other (the exact key, the implicit extension key, the index object, precompressed variants, the single-page-app shell, the 404 page), all within the same `server.response_header_timeout` ([Timeouts and long downloads](../architecture/timeouts.md)).
 
 ## Choose how denials look to visitors
 
@@ -194,7 +194,7 @@ To make readiness follow the origin, enable the [origin health check](../referen
 | `origin check failed: origin configuration` only | The bucket does not exist. Requests get 502 Bad Gateway, logged with `error_class=origin_configuration`. |
 | `origin check failed: object not found` | With `s3:ListBucket` on AWS, or on a provider that answers 404 for a missing key: the checked object is missing, because the prefix is wrong or the release was not uploaded. |
 | `origin check timed out` | The check did not finish within `server.response_header_timeout`, or an origin request timed out. Without credentials, also after several seconds spent by the AWS SDK trying to reach a machine role. |
-| Missing pages answer 404, but `/guide` is not redirected to `/guide/` and the 404 page is not used | The credentials lack `s3:ListBucket` on AWS (see [the trade-off](#the-s3-listbucket-trade-off)). |
+| Missing pages answer 404, but `/guide` does not serve `guide.html`, is not redirected to `/guide/`, and the 404 page is not used | The credentials lack `s3:ListBucket` on AWS (see [the trade-off](#the-s3-listbucket-trade-off)). |
 | Range requests for objects that are not in memory get 502 Bad Gateway, logged with `error_class=origin_invalid_response` | The provider does not honor `Range`. Turn off `s3.features.range_reads`. |
 
 ## Related pages

@@ -76,7 +76,7 @@ ts=2026-11-08T09:12:44.512Z level=info event=http_request request_id=lb-7c1e2f r
 | `host` or `authority` | `host` is the normalized hostname of an admitted request. `authority` is the raw `Host` of a request rejected before host admission, such as an unknown host or a request over capacity. |
 | `path` | The original path and query, before index or SPA resolution. Absent when the request target was invalid or hidden. |
 | `status`, `outcome` | `status` is what the client received; `outcome` is how the request ended: `success`, `origin_failure` or `incomplete`. They can disagree: a 404 can be a `success` (the object is missing) or an `origin_failure` (a masked denial). |
-| `resolution` | Which candidate answered: `ordinary`, `index`, `spa` or `not_found`. |
+| `resolution` | Which candidate answered: `ordinary`, `implicit_extension`, `index`, `spa` or `not_found`. |
 | `cache`, `cache_reason`, `cache_coalesced` | The memory cache lookup that decided the response: `hit`, `miss`, `revalidated`, `stale`, `bypass` with its reason, and so on. `cache_coalesced=true` means the request joined another request's fill. |
 | `origin_key` | The full object key, publication prefix included, when the response carried an object's headers. Absent for generated responses. |
 | `duration_ms`, `ttfb_ms`, `bytes_written` | Total time, time to the response headers, and body bytes written, partial transfers included. |

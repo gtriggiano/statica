@@ -78,7 +78,7 @@ const (
 // 200 or a range sliced from memory, that read replaces it; a guarded origin
 // range read does not, so a range served with metadata from memory and bytes
 // from the origin reports cache.OutcomeMetadataHit. Likewise, a GET whose
-// redirect or page comes from the read of an index page for client_redirects,
+// redirect or page comes from the read of a page for client_redirects,
 // apart from its selection, reports that read. Otherwise, as for a
 // built-in 404 or an origin failure, it is the request's last lookup, so a
 // built-in 404 whose last fallback candidate was a negative entry reports
@@ -698,16 +698,16 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // websiteRedirect decides whether the website redirect location of an
-// ordinary or index object answers the request, before its conditions and
-// ranges: with the configured status and its Location, or with 414 and no
-// Location when the Location would be too long. Otherwise the request is
+// ordinary, implicit extension or index object answers the request, before
+// its conditions and ranges: with the configured status and its Location, or
+// with 414 and no Location when the Location would be too long. Otherwise the request is
 // answered as without website redirects. It sets o.Redirect for every
 // selection that declares one, and clears it for any other, so that a
 // guarded retry does not keep the value of an earlier revision.
 func (h *handler) websiteRedirect(s *site.Selection, m httpserver.RequestMetadata, o *Observation) (status int, location string, ok bool) {
 	o.Redirect = ""
 	if h.website == nil || s.WebsiteRedirect == "" || s.Status != http.StatusOK && s.Status != http.StatusPermanentRedirect ||
-		s.Resolution != site.ResolutionOrdinary && s.Resolution != site.ResolutionIndex {
+		s.Resolution != site.ResolutionOrdinary && s.Resolution != site.ResolutionImplicitExtension && s.Resolution != site.ResolutionIndex {
 		return 0, "", false
 	}
 	o.Redirect = RedirectWebsite
@@ -726,13 +726,13 @@ func (h *handler) websiteRedirect(s *site.Selection, m httpserver.RequestMetadat
 var errChanged = errors.New("object changed during its response")
 
 // clientEligible reports whether client_redirects looks for a redirect in the
-// canonical object of s: the index object of a path, served with 200 or
-// behind the 308 that adds the slash, when that object exists, is HTML
-// without a content coding, and is not empty and not larger than
-// max_object_bytes. Ordinary objects, the SPA shell and the not_found object
-// are never read for it.
+// canonical object of s: the implicit extension object of a path, or its
+// index object, served with 200 or behind the 308 that adds the slash, when
+// that object exists, is HTML without a content coding, and is not empty and
+// not larger than max_object_bytes. Ordinary objects, the SPA shell and the
+// not_found object are never read for it.
 func (h *handler) clientEligible(s *site.Selection) bool {
-	if h.client == nil || s.Resolution != site.ResolutionIndex || s.Status != http.StatusOK && s.Status != http.StatusPermanentRedirect ||
+	if h.client == nil || s.Resolution != site.ResolutionIndex && s.Resolution != site.ResolutionImplicitExtension || s.Status != http.StatusOK && s.Status != http.StatusPermanentRedirect ||
 		s.CanonicalKey == "" || s.Canonical.ContentEncoding != "" || s.Canonical.Size <= 0 || s.Canonical.Size > h.clientBytes {
 		return false
 	}
@@ -740,8 +740,8 @@ func (h *handler) clientEligible(s *site.Selection) bool {
 	return err == nil && media == "text/html"
 }
 
-// clientPage returns the canonical object of s, an eligible index
-// selection, with its whole body in memory, a memoryBody that the caller
+// clientPage returns the canonical object of s, an eligible selection, with
+// its whole body in memory, a memoryBody that the caller
 // owns, and whether it was read apart from the selection. When s selected
 // that object with its body, the body supplies it: in place when it is held
 // in memory, otherwise read into memory. Otherwise, as for a HEAD, a range
@@ -838,14 +838,15 @@ func readPage(body io.Reader, size int64) ([]byte, error) {
 }
 
 // clientRedirect decides, like websiteRedirect, whether page, the canonical
-// object of an index selection, is an HTML redirect page that answers the
+// object of an eligible selection, is an HTML redirect page that answers the
 // request: with the configured status and the Location of its destination,
 // resolved against the URL of the page, or with 414 and no Location when the
 // Location would be too long. A destination that leads back to the page is
 // not acceptable. It sets o.Redirect to the detector that found a
 // destination, whether or not that destination is acceptable.
 func (h *handler) clientRedirect(s *site.Selection, page []byte, m httpserver.RequestMetadata, o *Observation) (status int, location string, ok bool) {
-	// The URL of an index page ends with a slash, also behind the 308.
+	// The URL of an index page ends with a slash, also behind the 308; an
+	// implicit extension page has the URL of the request.
 	base := m.Target.EscapedPath
 	if s.Status == http.StatusPermanentRedirect {
 		base += "/"

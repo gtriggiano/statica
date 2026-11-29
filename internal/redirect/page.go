@@ -350,11 +350,11 @@ func removeDotSegments(path string) string {
 }
 
 // PageLocation is Location for destination, found by FindPageRedirect in a
-// page whose URL path is base, an index page whose path ends with a slash.
-// It refuses a destination that leads back to the page, whose path is the
-// page's, with or without its trailing slash: one without a query of its
-// own, as an empty or fragment-only reference resolves, and a Location with
-// the request's query.
+// page whose URL path is base: an index page, whose path ends with a slash,
+// or a page served at a path without one. It refuses a destination that
+// leads back to the page, whose path is the page's, or an index page's
+// without its trailing slash: one without a query of its own, as an empty or
+// fragment-only reference resolves, and a Location with the request's query.
 func (p ObjectPolicy) PageLocation(destination, base, host, rawQuery string, forceQuery bool) (string, bool, error) {
 	location, ok, err := p.Location(destination, host, rawQuery, forceQuery)
 	if err != nil || !ok {

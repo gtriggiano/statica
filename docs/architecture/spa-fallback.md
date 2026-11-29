@@ -15,13 +15,13 @@ spa:
 
 ## How statica decides
 
-The fallback is the last step before the 404 path. Once the exact and index lookups of a GET or HEAD request have confirmed that the URL has no object, statica runs the checks below, in this order.
+The fallback is the last step before the 404 path. Once the exact, implicit extension and index lookups of a GET or HEAD request have confirmed that the URL has no object, statica runs the checks below, in this order.
 
 ```mermaid
 flowchart TD
   accTitle: SPA fallback eligibility
-  accDescr: After the exact and index lookups confirm that a GET or HEAD request has no object, statica checks the exclude prefixes, then the include prefixes or, without them, whether the last path segment has no dot. An eligible route gets Vary Accept. If the Accept header lists text/html with a positive quality and the shell object exists, statica answers 200 with the shell and Cache-Control no-store at the original URL. Any other origin error, or a 406, while reading the shell ends with that error response. Every other branch continues to the custom or built-in 404.
-  A["Exact and index keys confirmed absent"] --> B{"Under an exclude prefix?"}
+  accDescr: After the exact, implicit extension and index lookups confirm that a GET or HEAD request has no object, statica checks the exclude prefixes, then the include prefixes or, without them, whether the last path segment has no dot. An eligible route gets Vary Accept. If the Accept header lists text/html with a positive quality and the shell object exists, statica answers 200 with the shell and Cache-Control no-store at the original URL. Any other origin error, or a 406, while reading the shell ends with that error response. Every other branch continues to the custom or built-in 404.
+  A["Earlier candidates confirmed absent"] --> B{"Under an exclude prefix?"}
   B -->|yes| N["404 path: custom or built-in 404"]
   B -->|no| C{"include_prefixes set?"}
   C -->|yes| D{"Matches an include prefix?"}
@@ -40,7 +40,7 @@ flowchart TD
 
 ## Where the fallback sits
 
-The shell is the third candidate of [resolution](./request-flow.md#from-path-to-object): redirect rules, the exact key, and the index object with its 308 to the trailing-slash path all come first, and the custom 404 page comes after.
+The shell is the fourth candidate of [resolution](./request-flow.md#from-path-to-object): redirect rules, the exact key, the object of the [implicit extension](../reference/configuration.md#implicit-extension), and the index object with its 308 to the trailing-slash path all come first, and the custom 404 page comes after.
 
 Only a confirmed absence moves resolution to the next step: the origin's definite "no such key" answer, or a negative entry in the memory cache. Any other result for any of these keys, such as a timeout, a provider error or a 403 Forbidden, ends resolution with an error response. The shell never replaces an error. See [Access denied](./access-denied.md) for the 403 case.
 
@@ -51,7 +51,7 @@ A request receives the shell only when all of these hold:
 - the configuration has an `spa` block (without it there is no fallback at all);
 - the request is a GET or a HEAD;
 - the path has no hidden segment: a path with a segment that starts with a dot, other than a first `.well-known` segment, gets 404 Not Found before any lookup and never reaches the fallback;
-- the exact and index lookups confirmed that the URL has no object;
+- the exact, implicit extension and index lookups confirmed that the URL has no object;
 - the path is not under any of `spa.exclude_prefixes`;
 - the path matches one of `spa.include_prefixes` or, when that list is omitted, its last segment contains no dot;
 - the `Accept` header explicitly accepts `text/html`.
@@ -112,7 +112,7 @@ With `[/]`, a missing `/bundle.js` requested with `Accept: text/html` (for examp
 - The status is 200 OK and the URL does not change: statica selects the shell internally, without a redirect. The query string stays in the browser's URL and never selects an object.
 - The body and its content headers (`Content-Type`, `Content-Length`, `ETag`, `Last-Modified` and, for a precompressed variant, `Content-Encoding`) come from the shell object.
 - `Cache-Control` is always `no-store`, whatever the shell's own metadata and any `cache_control` rule say. The response carries no `Expires` and no `Age`.
-- Once the exact and index lookups have missed and the path passes the prefix rules, the response carries `Vary: Accept`, whether it is the shell or the 404 that follows a refusal or a missing shell, because another `Accept` value would select a different response. A URL answered by its own object, and a path that the prefix rules exclude, do not get it.
+- Once the exact, implicit extension and index lookups have missed and the path passes the prefix rules, the response carries `Vary: Accept`, whether it is the shell or the 404 that follows a refusal or a missing shell, because another `Accept` value would select a different response. A URL answered by its own object, and a path that the prefix rules exclude, do not get it.
 - Every response built from resolution also carries `Vary: Accept-Encoding` (see [Precompressed variants](./precompressed-variants.md#vary-accept-encoding)), and `Vary: Origin` when `cors` is configured. The values are merged as separate `Vary` field lines; none replaces another.
 - A HEAD request follows the same selection and receives the same status and headers, without a body.
 - Conditional requests and byte ranges apply to the shell as to any other 200 response. See [Ranges and conditional requests](./ranges-and-conditionals.md).
@@ -121,12 +121,12 @@ With `[/]`, a missing `/bundle.js` requested with `Accept: text/html` (for examp
 ## When the shell is missing or the origin fails
 
 - If the shell object is confirmed absent, statica continues once to the 404 path: the custom 404 page if configured, otherwise the built-in body. The 404 keeps `Vary: Accept`. No key is read twice in one request, so a shell that is also the custom 404 page is not fetched again, and nothing recurses.
-- If the origin fails for the exact key, the index key or the shell, statica answers with the error that failure produces (for example 502 Bad Gateway, 503 Service Unavailable or 504 Gateway Timeout, and a 404 or 502 for a denied read, depending on `errors.access_denied`). It never answers such a failure with the shell.
+- If the origin fails for the exact key, the implicit extension key, the index key or the shell, statica answers with the error that failure produces (for example 502 Bad Gateway, 503 Service Unavailable or 504 Gateway Timeout, and a 404 or 502 for a denied read, depending on `errors.access_denied`). It never answers such a failure with the shell.
 
 ## Caching
 
 - The memory cache stores the shell once, under its own object key and with the memory cache policy of its object path (for example `/index.html`). Every route, host and query string that selects the shell shares that entry.
-- Each distinct route still costs its own absence lookups: the exact key and the index key under it (only the index key for a path ending in `/`). With `compression.mode: precompressed` and an `Accept-Encoding` header, each of them adds one key per acceptable coding. Each confirmed absence becomes a negative entry for `cache.negative_ttl`, so a repeated route is answered from memory until the entry expires. A new route, such as a new order ID, costs a new set of lookups.
+- Each distinct route still costs its own absence lookups: the exact key, the implicit extension key and the index key under it (only the index key for a path ending in `/`). With `compression.mode: precompressed` and an `Accept-Encoding` header, each of them adds one key per acceptable coding. Each confirmed absence becomes a negative entry for `cache.negative_ttl`, so a repeated route is answered from memory until the entry expires. A new route, such as a new order ID, costs a new set of lookups.
 - Negative entries count against `cache.max_entries` like any other entry, so many distinct routes, such as one per order ID, can push other objects out of memory.
 - `Cache-Control: no-store` keeps browsers and shared caches from storing the shell under route URLs. The memory cache may still serve the shell until its entry needs revalidation; a memory cache rule (`cache.rules`) for the shell's path controls how long that is.
 

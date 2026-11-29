@@ -29,9 +29,21 @@ Every object under the prefix is served to anyone who can reach statica, even wh
 
 A path that ends in `/` reads its [`index`](../reference/configuration.md#index) object, `index.html` by default: `/guide/` reads `guide/index.html`. Publish one in every directory that should answer a URL.
 
-A path without the trailing slash, such as `/guide`, first reads the object `guide`. When that object does not exist but `guide/index.html` does, statica answers 308 Permanent Redirect to `/guide/`, query kept. Relative links in the page then resolve against the directory, as browsers expect.
+A path without the trailing slash, such as `/guide`, first reads the object `guide`, then `guide.html` ([next section](#serve-pages-without-their-extension)). When neither exists but `guide/index.html` does, statica answers 308 Permanent Redirect to `/guide/`, query kept. Relative links in the page then resolve against the directory, as browsers expect.
 
 `/guide/index.html` is an ordinary object too: statica serves it at that URL and does not redirect it to `/guide/`. If you want a single URL per page, add a [redirect rule](./redirects.md).
+
+## Serve pages without their extension
+
+Some static site generators publish a page as `guide.html` and link to it as `/guide`. A path without a trailing slash whose own object does not exist reads the same path with `.html` appended, before its index object: `/guide` serves `guide.html` with 200. When both `guide.html` and `guide/index.html` exist, `/guide` serves `guide.html` and `/guide/` serves `guide/index.html`.
+
+[`implicit_extension`](../reference/configuration.md#implicit-extension) selects the extension. Set it to `htm` for pages published as `guide.htm`, or to `off` when the site has no such pages:
+
+```yaml [config.yaml]
+implicit_extension: htm
+```
+
+`/guide.html` is an ordinary object too, served at that URL. If you want a single URL per page, add a [redirect rule](./redirects.md).
 
 ## Add a custom 404 page
 

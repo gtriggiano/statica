@@ -61,7 +61,7 @@ func (s *resolverStore) Head(ctx context.Context, key string) (storage.Metadata,
 	return fixture.metadata, fixture.err
 }
 func resolverConfig() *config.Config {
-	return &config.Config{Index: "index.html", S3: config.S3{Prefix: "pub/", Features: config.Features{RangeReads: true}}, Compression: config.Compression{Mode: "off"}}
+	return &config.Config{Index: "index.html", ImplicitExtension: "html", S3: config.S3{Prefix: "pub/", Features: config.Features{RangeReads: true}}, Compression: config.Compression{Mode: "off"}}
 }
 func fixture(coding string) resolverFixture {
 	return resolverFixture{metadata: storage.Metadata{Size: 42, ETag: `"revision"`, ContentEncoding: coding}}
@@ -208,7 +208,7 @@ func TestResolverSPAOrdinaryWinsAndMissingShellDoesNotRecurse(t *testing.T) {
 	closeSelection(selected)
 	r, s = newResolverTest(t, cfg, nil)
 	selected = mustResolve(t, r, resolverRequest(t, "/route", "GET", http.Header{"Accept": {"text/html"}}))
-	assertCalls(t, s, "GET pub/route", "GET pub/route/index.html", "GET pub/shell.html", "GET pub/404.html")
+	assertCalls(t, s, "GET pub/route", "GET pub/route.html", "GET pub/route/index.html", "GET pub/shell.html", "GET pub/404.html")
 	if selected.Status != 404 || selected.Key != "" || selected.Body != nil || !selected.VaryAccept {
 		t.Fatalf("selection = %+v", selected)
 	}
@@ -216,7 +216,7 @@ func TestResolverSPAOrdinaryWinsAndMissingShellDoesNotRecurse(t *testing.T) {
 
 func TestResolverTerminalErrorsNeverFallBack(t *testing.T) {
 	for _, kind := range []storage.Kind{storage.Denied, storage.Unavailable, storage.Configuration, storage.Timeout, storage.Unsupported} {
-		for stage, key := range []string{"pub/route", "pub/route/index.html", "pub/shell.html", "pub/404.html"} {
+		for stage, key := range []string{"pub/route", "pub/route.html", "pub/route/index.html", "pub/shell.html", "pub/404.html"} {
 			t.Run(string(kind)+key, func(t *testing.T) {
 				cfg := resolverConfig()
 				cfg.SPA = &config.SPA{Fallback: "shell.html"}
@@ -373,7 +373,7 @@ func TestResolverHEADParityAndAmbiguity(t *testing.T) {
 	}
 	r, s = newResolverTest(t, resolverConfig(), map[string]resolverFixture{"pub/file": {err: &storage.Error{Kind: storage.NotFound, Size: -1}, headErr: &storage.Error{Kind: storage.AmbiguousNotFound, Size: -1}}})
 	selected = mustResolve(t, r, resolverRequest(t, "/file", "HEAD", nil))
-	assertCalls(t, s, "HEAD pub/file", "GET pub/file", "HEAD pub/file/index.html")
+	assertCalls(t, s, "HEAD pub/file", "GET pub/file", "HEAD pub/file.html", "HEAD pub/file/index.html")
 	if selected.Status != 404 {
 		t.Fatalf("selection = %+v", selected)
 	}
@@ -386,7 +386,7 @@ func TestResolverBudgetsAndDeduplication(t *testing.T) {
 	cfg.NotFound = "404.html"
 	r, s := newResolverTest(t, cfg, nil)
 	selected := mustResolve(t, r, resolverRequest(t, "/missing", "GET", http.Header{"Accept-Encoding": {"br,gzip"}, "Accept": {"text/html"}}))
-	if selected.Status != 404 || len(s.calls) != 12 {
+	if selected.Status != 404 || len(s.calls) != 15 {
 		t.Fatalf("selection = %+v calls %q", selected, s.calls)
 	}
 	seen := map[string]bool{}
@@ -399,7 +399,7 @@ func TestResolverBudgetsAndDeduplication(t *testing.T) {
 	cfg.NotFound = "shell.html"
 	r, s = newResolverTest(t, cfg, nil)
 	mustResolve(t, r, resolverRequest(t, "/missing", "GET", http.Header{"Accept-Encoding": {"br,gzip"}, "Accept": {"text/html"}}))
-	if len(s.calls) != 9 {
+	if len(s.calls) != 12 {
 		t.Fatalf("duplicate logical fallback calls = %q", s.calls)
 	}
 	// A physical sibling can also be a later canonical fallback; it is never
@@ -423,7 +423,7 @@ func TestResolverMissingAndUnacceptableRemainDistinct(t *testing.T) {
 	if selected.Status != 404 {
 		t.Fatalf("absent header unexpectedly found sibling: %+v", selected)
 	}
-	assertCalls(t, s, "GET pub/app.js", "GET pub/app.js/index.html")
+	assertCalls(t, s, "GET pub/app.js", "GET pub/app.js.html", "GET pub/app.js/index.html")
 	r, _ = newResolverTest(t, cfg, nil)
 	selected = mustResolve(t, r, resolverRequest(t, "/app.js", "GET", http.Header{"Accept-Encoding": {"*;q=0"}}))
 	if selected.Status != 404 {
@@ -518,5 +518,84 @@ func TestResolverMIMERequiresExtension(t *testing.T) {
 		}
 		closeSelection(selected)
 		assertBodies(t, s, 1)
+	}
+}
+
+func TestResolverImplicitExtension(t *testing.T) {
+	page := fixture("")
+	for _, tc := range []struct {
+		name, extension, raw string
+		objects              []string
+		key                  string
+		resolution           Resolution
+		status               int
+		calls                []string
+	}{
+		{"page", "html", "/guide?x=1", []string{"pub/guide.html"}, "pub/guide.html", ResolutionImplicitExtension, 200, []string{"GET pub/guide", "GET pub/guide.html"}},
+		{"before index", "html", "/guide", []string{"pub/guide.html", "pub/guide/index.html"}, "pub/guide.html", ResolutionImplicitExtension, 200, []string{"GET pub/guide", "GET pub/guide.html"}},
+		{"exact first", "html", "/guide", []string{"pub/guide", "pub/guide.html"}, "pub/guide", ResolutionOrdinary, 200, []string{"GET pub/guide"}},
+		{"index after", "html", "/guide", []string{"pub/guide/index.html"}, "pub/guide/index.html", ResolutionIndex, 308, []string{"GET pub/guide", "GET pub/guide.html", "GET pub/guide/index.html"}},
+		{"trailing slash", "html", "/guide/", []string{"pub/guide.html"}, "", ResolutionNotFound, 404, []string{"GET pub/guide/index.html"}},
+		{"dotted segment", "html", "/v1.2", []string{"pub/v1.2.html"}, "pub/v1.2.html", ResolutionImplicitExtension, 200, []string{"GET pub/v1.2", "GET pub/v1.2.html"}},
+		{"htm", "htm", "/guide", []string{"pub/guide.html", "pub/guide.htm"}, "pub/guide.htm", ResolutionImplicitExtension, 200, []string{"GET pub/guide", "GET pub/guide.htm"}},
+		{"off", "off", "/guide", []string{"pub/guide.html"}, "", ResolutionNotFound, 404, []string{"GET pub/guide", "GET pub/guide/index.html"}},
+		{"already html", "html", "/missing.html", nil, "", ResolutionNotFound, 404, []string{"GET pub/missing.html", "GET pub/missing.html/index.html"}},
+		{"already html any case", "html", "/Missing.HTML", nil, "", ResolutionNotFound, 404, []string{"GET pub/Missing.HTML", "GET pub/Missing.HTML/index.html"}},
+		{"html with htm", "htm", "/missing.html", nil, "", ResolutionNotFound, 404, []string{"GET pub/missing.html", "GET pub/missing.html.htm", "GET pub/missing.html/index.html"}},
+		{"already htm", "htm", "/missing.htm", nil, "", ResolutionNotFound, 404, []string{"GET pub/missing.htm", "GET pub/missing.htm/index.html"}},
+		{"well-known", "html", "/.well-known", []string{"pub/.well-known/index.html"}, "pub/.well-known/index.html", ResolutionIndex, 308, []string{"GET pub/.well-known", "GET pub/.well-known/index.html"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := resolverConfig()
+			cfg.ImplicitExtension = tc.extension
+			objects := map[string]resolverFixture{}
+			for _, key := range tc.objects {
+				objects[key] = page
+			}
+			r, s := newResolverTest(t, cfg, objects)
+			selected := mustResolve(t, r, resolverRequest(t, tc.raw, "GET", nil))
+			defer closeSelection(selected)
+			assertCalls(t, s, tc.calls...)
+			if selected.Key != tc.key || selected.Resolution != tc.resolution || selected.Status != tc.status {
+				t.Fatalf("selection = %+v", selected)
+			}
+			if tc.resolution == ResolutionImplicitExtension && (selected.ContentType != "text/html; charset=utf-8" || selected.Body == nil || selected.Location != "") {
+				t.Fatalf("page = %+v", selected)
+			}
+		})
+	}
+}
+
+func TestResolverImplicitExtensionVariantsAndLimits(t *testing.T) {
+	cfg := resolverConfig()
+	cfg.Compression = config.Compression{Mode: "precompressed", Encodings: []string{"br", "gzip"}}
+	r, s := newResolverTest(t, cfg, map[string]resolverFixture{"pub/guide.html": fixture(""), "pub/guide.html.br": fixture("br")})
+	selected := mustResolve(t, r, resolverRequest(t, "/guide", "GET", http.Header{"Accept-Encoding": {"br"}}))
+	assertCalls(t, s, "GET pub/guide", "GET pub/guide.br", "GET pub/guide.html", "GET pub/guide.html.br")
+	if selected.Key != "pub/guide.html.br" || selected.LogicalPath != "/guide.html" || selected.CanonicalKey != "pub/guide.html" || selected.Coding != "br" || selected.ContentType != "text/html; charset=utf-8" || selected.Resolution != ResolutionImplicitExtension {
+		t.Fatalf("selection = %+v", selected)
+	}
+	closeSelection(selected)
+	// A guide.html that exists in no acceptable coding answers 406, without
+	// trying the index object.
+	r, s = newResolverTest(t, cfg, map[string]resolverFixture{"pub/guide.html": fixture("gzip"), "pub/guide/index.html": fixture("")})
+	_, err := r.Resolve(context.Background(), resolverRequest(t, "/guide", "GET", http.Header{"Accept-Encoding": {"br,identity;q=0"}}))
+	wantStatus(t, err, 406)
+	var input *Error
+	if !errors.As(err, &input) || input.Resolution != ResolutionImplicitExtension {
+		t.Fatalf("error = %#v", err)
+	}
+	assertCalls(t, s, "GET pub/guide", "GET pub/guide.br", "GET pub/guide.html", "GET pub/guide.html.br")
+	// A candidate key over the byte limit answers 414 once the exact key is
+	// confirmed missing.
+	cfg = resolverConfig()
+	r, s = newResolverTest(t, cfg, nil)
+	path := "/" + strings.Repeat("a", MaxKeyBytes-len(cfg.S3.Prefix)-len(".html")+1)
+	_, err = r.Resolve(context.Background(), resolverRequest(t, path, "GET", nil))
+	wantStatus(t, err, 414)
+	assertCalls(t, s, "GET "+cfg.S3.Prefix+path[1:])
+	cfg.ImplicitExtension = "php"
+	if _, err := NewResolver(cfg, &resolverStore{}); err == nil {
+		t.Fatal("invalid implicit extension accepted")
 	}
 }

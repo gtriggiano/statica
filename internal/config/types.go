@@ -14,26 +14,27 @@ type LookupEnv func(string) (string, bool)
 type ByteSize int64
 
 type Config struct {
-	Hosts            []string          `yaml:"hosts,omitempty"`
-	Server           Server            `yaml:"server"`
-	Admin            Admin             `yaml:"admin"`
-	S3               S3                `yaml:"s3"`
-	Cache            Cache             `yaml:"cache"`
-	Index            string            `yaml:"index"`
-	NotFound         string            `yaml:"not_found,omitempty"`
-	Errors           Errors            `yaml:"errors"`
-	Redirects        []redirect.Rule   `yaml:"redirects,omitempty"`
-	WebsiteRedirects *WebsiteRedirects `yaml:"website_redirects,omitempty"`
-	ClientRedirects  *ClientRedirects  `yaml:"client_redirects,omitempty"`
-	Headers          Headers           `yaml:"headers"`
-	CacheControl     CacheControl      `yaml:"cache_control"`
-	CORS             *CORS             `yaml:"cors,omitempty"`
-	Compression      Compression       `yaml:"compression"`
-	SPA              *SPA              `yaml:"spa,omitempty"`
-	Observability    Observability     `yaml:"observability"`
-	tainted          map[string]bool
-	nodes            map[string]location
-	redirectSet      *redirect.Set
+	Hosts             []string          `yaml:"hosts,omitempty"`
+	Server            Server            `yaml:"server"`
+	Admin             Admin             `yaml:"admin"`
+	S3                S3                `yaml:"s3"`
+	Cache             Cache             `yaml:"cache"`
+	Index             string            `yaml:"index"`
+	ImplicitExtension string            `yaml:"implicit_extension"`
+	NotFound          string            `yaml:"not_found,omitempty"`
+	Errors            Errors            `yaml:"errors"`
+	Redirects         []redirect.Rule   `yaml:"redirects,omitempty"`
+	WebsiteRedirects  *WebsiteRedirects `yaml:"website_redirects,omitempty"`
+	ClientRedirects   *ClientRedirects  `yaml:"client_redirects,omitempty"`
+	Headers           Headers           `yaml:"headers"`
+	CacheControl      CacheControl      `yaml:"cache_control"`
+	CORS              *CORS             `yaml:"cors,omitempty"`
+	Compression       Compression       `yaml:"compression"`
+	SPA               *SPA              `yaml:"spa,omitempty"`
+	Observability     Observability     `yaml:"observability"`
+	tainted           map[string]bool
+	nodes             map[string]location
+	redirectSet       *redirect.Set
 }
 
 type Server struct {
@@ -229,7 +230,7 @@ func defaults() *Config {
 		Admin:  Admin{Listen: "127.0.0.1:9090"},
 		S3:     S3{ResponseHeaderTimeout: 10 * time.Second, ReadIdleTimeout: 30 * time.Second, MaxAttempts: 2, Features: Features{ConditionalReads: true, RangeReads: true}},
 		Cache:  Cache{Enabled: true, MaxBytes: 128 << 20, MaxEntries: 10000, MaxObjectBytes: 2 << 20, MaxFillBytes: 32 << 20, MaxConcurrentFills: 16, MaxWaitersPerKey: 64, FillTimeout: 30 * time.Second, TTL: 5 * time.Minute, TTLMode: TTLModeCeiling, NegativeTTL: 5 * time.Second, RequestDirectives: RequestDirectivesHonor},
-		Index:  "index.html", Errors: Errors{AccessDenied: "not_found"}, Headers: Headers{Set: map[string]string{}}, CacheControl: CacheControl{Default: "auto"}, Compression: Compression{Mode: "off"},
+		Index:  "index.html", ImplicitExtension: "html", Errors: Errors{AccessDenied: "not_found"}, Headers: Headers{Set: map[string]string{}}, CacheControl: CacheControl{Default: "auto"}, Compression: Compression{Mode: "off"},
 		Observability: Observability{LogLevel: "info", AccessLog: true, LogClientIP: true, RedactQueryParams: []string{"token", "access_token", "api_key", "password", "secret", "signature", "X-Amz-Credential", "X-Amz-Signature", "X-Amz-Security-Token"}},
 		tainted:       map[string]bool{}, nodes: map[string]location{},
 	}

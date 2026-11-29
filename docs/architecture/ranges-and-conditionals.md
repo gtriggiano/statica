@@ -81,7 +81,7 @@ When `s3.features.range_reads` and `s3.features.conditional_reads` are both enab
 3. an unsatisfiable range that applies gets its 416, without a body read from the origin;
 4. a satisfiable range that applies comes from a complete memory snapshot or from the origin, as the next sections describe.
 
-Each missing candidate (the exact key, the index key, a precompressed sibling or the SPA shell) costs a `HeadObject` and then the `GetObject` that confirms its absence, as for a HEAD request ([HEAD requests](./memory-cache.md#head-requests)). The custom 404 page never answers a range, so statica reads it with a GET directly.
+Each missing candidate (the exact key, the implicit extension key, the index key, a precompressed sibling or the SPA shell) costs a `HeadObject` and then the `GetObject` that confirms its absence, as for a HEAD request ([HEAD requests](./memory-cache.md#head-requests)). The custom 404 page never answers a range, so statica reads it with a GET directly.
 
 ### From a complete memory snapshot
 

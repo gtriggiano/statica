@@ -204,7 +204,7 @@ func TestRangeRequestsDecidedOnMetadata(t *testing.T) {
 // HEAD 404 is confirmed with a GET. A custom 404 page, which never answers a
 // range, is read with its body.
 func TestRangeRequestsResolveFallbacks(t *testing.T) {
-	missing := []string{"HEAD missing.txt", "GET missing.txt", "HEAD missing.txt/index.html", "GET missing.txt/index.html"}
+	missing := []string{"HEAD missing.txt", "GET missing.txt", "HEAD missing.txt.html", "GET missing.txt.html", "HEAD missing.txt/index.html", "GET missing.txt/index.html"}
 	for _, tc := range []struct {
 		name, path string
 		header     []string
@@ -218,8 +218,8 @@ func TestRangeRequestsResolveFallbacks(t *testing.T) {
 		{name: "custom 404", path: "/missing.txt", config: func(c *config.Config) { c.NotFound = "404.html" }, status: 404, body: "<p>custom 404</p>",
 			cold: append(append([]string(nil), missing...), "GET 404.html")},
 		{name: "SPA shell", path: "/app/route", header: []string{"Accept", "text/html"}, config: func(c *config.Config) { c.SPA = &config.SPA{Fallback: "index.html"} }, status: 206, body: "<p>",
-			cold:       []string{"HEAD app/route", "GET app/route", "HEAD app/route/index.html", "GET app/route/index.html", "HEAD index.html", `GET index.html range=bytes=0-2 if-match="shell"`},
-			coldCached: []string{"HEAD app/route", "GET app/route", "HEAD app/route/index.html", "GET app/route/index.html", "HEAD index.html", "GET index.html"}},
+			cold:       []string{"HEAD app/route", "GET app/route", "HEAD app/route.html", "GET app/route.html", "HEAD app/route/index.html", "GET app/route/index.html", "HEAD index.html", `GET index.html range=bytes=0-2 if-match="shell"`},
+			coldCached: []string{"HEAD app/route", "GET app/route", "HEAD app/route.html", "GET app/route.html", "HEAD app/route/index.html", "GET app/route/index.html", "HEAD index.html", "GET index.html"}},
 	} {
 		for _, uncached := range []bool{true, false} {
 			t.Run(tc.name+" uncached "+strconvBool(uncached), func(t *testing.T) {

@@ -94,6 +94,9 @@ func (c *Config) validate() error {
 	if err := c.keySize("index", c.Index); err != nil {
 		return err
 	}
+	if c.ImplicitExtension != "html" && c.ImplicitExtension != "htm" && c.ImplicitExtension != "off" {
+		return c.err("implicit_extension", "must be html, htm or off")
+	}
 	if c.present("not_found") {
 		if !safeRelativeKey(c.NotFound) {
 			return c.err("not_found", "must be a safe relative object key")

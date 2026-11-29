@@ -111,8 +111,53 @@ func TestClientRedirectAnswersIndexPages(t *testing.T) {
 	}
 }
 
-// Only an eligible index object is read for a redirect, once with its body,
-// which also serves the page: any other object is served as without
+// A page reached through implicit_extension is read for a redirect like an
+// index page, and its relative destination resolves against the request's
+// URL. The same object requested by its own key is served as stored.
+func TestClientRedirectAnswersImplicitExtensionPages(t *testing.T) {
+	plain := "<p>guide</p>"
+	origin := clientOrigin(map[string]memObject{
+		"docs/moved.html": htmlPage(redirectPage("new/"), `"moved"`),
+		"docs/guide.html": htmlPage(plain, `"guide"`),
+		"docs/top.html":   htmlPage(redirectPage("#top"), `"top"`),
+		"docs/self.html":  htmlPage(redirectPage("/docs/self"), `"self"`),
+		"docs/up.html":    htmlPage(redirectPage("./"), `"up"`),
+	})
+	var observed lastObservation
+	h := boundary(t, clientConfig(t, config.ClientRedirects{}), origin, observed.option())
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		w := request(h, method, "/docs/moved?ref=feed", nil)
+		if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/docs/new/?ref=feed" {
+			t.Fatalf("%s: got %d Location %q", method, w.Code, w.Header().Get("Location"))
+		}
+		if o := observed.get(); o.Redirect != RedirectMetaRefresh || o.OriginKey != "docs/moved.html" || o.Resolution != "implicit_extension" || o.Status != 301 {
+			t.Fatalf("%s: observation %+v", method, o)
+		}
+	}
+	if w := request(h, http.MethodGet, "/docs/moved.html", nil); w.Code != 200 || w.Header().Get("Location") != "" {
+		t.Fatalf("exact key: got %d Location %q", w.Code, w.Header().Get("Location"))
+	}
+	w := request(h, http.MethodGet, "/docs/guide", nil)
+	if w.Code != 200 || w.Body.String() != plain || w.Header().Get("ETag") != `"guide"` || w.Header().Get("Content-Type") != "text/html; charset=utf-8" {
+		t.Fatalf("page: got %d %q %v", w.Code, w.Body.String(), w.Header())
+	}
+	if o := observed.get(); o.Redirect != "" || o.OriginKey != "docs/guide.html" || o.Resolution != "implicit_extension" || o.Status != 200 {
+		t.Fatalf("page observation %+v", o)
+	}
+	// A destination that leads back to the page is refused; ./ leads to the
+	// directory of a page served without a trailing slash.
+	for _, target := range []string{"/docs/top", "/docs/self"} {
+		if w := request(h, http.MethodGet, target, nil); w.Code != 200 || w.Header().Get("Location") != "" {
+			t.Fatalf("%s: got %d Location %q", target, w.Code, w.Header().Get("Location"))
+		}
+	}
+	if w := request(h, http.MethodGet, "/docs/up", nil); w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/docs/" {
+		t.Fatalf("./: got %d Location %q", w.Code, w.Header().Get("Location"))
+	}
+}
+
+// Only an eligible page is read for a redirect, once with its body, which
+// also serves the page: any other object is served as without
 // client_redirects.
 func TestClientRedirectReadsOnlyEligiblePages(t *testing.T) {
 	plain := "<!DOCTYPE html><p>A page</p>"
@@ -132,8 +177,8 @@ func TestClientRedirectReadsOnlyEligiblePages(t *testing.T) {
 	}{
 		{http.MethodGet, "/plain/", []string{"GET plain/index.html"}},
 		{http.MethodHead, "/plain/", []string{"HEAD plain/index.html", "GET plain/index.html"}},
-		{http.MethodGet, "/plain", []string{"GET plain", "GET plain/index.html"}},
-		{http.MethodHead, "/plain", []string{"HEAD plain", "GET plain", "HEAD plain/index.html", "GET plain/index.html"}},
+		{http.MethodGet, "/plain", []string{"GET plain", "GET plain.html", "GET plain/index.html"}},
+		{http.MethodHead, "/plain", []string{"HEAD plain", "GET plain", "HEAD plain.html", "GET plain.html", "HEAD plain/index.html", "GET plain/index.html"}},
 		{http.MethodGet, "/page.html", []string{"GET page.html"}},
 		{http.MethodHead, "/page.html", []string{"HEAD page.html"}},
 		{http.MethodHead, "/large/", []string{"HEAD large/index.html"}},
@@ -624,8 +669,8 @@ func TestClientRedirectRanges(t *testing.T) {
 		status           int
 		calls            []string
 	}{
-		{"/plain", "/plain/", 308, []string{"HEAD plain", "GET plain", "HEAD plain/index.html", "GET plain/index.html"}},
-		{"/old", "/new/", 301, []string{"HEAD old", "GET old", "HEAD old/index.html", "GET old/index.html"}},
+		{"/plain", "/plain/", 308, []string{"HEAD plain", "GET plain", "HEAD plain.html", "GET plain.html", "HEAD plain/index.html", "GET plain/index.html"}},
+		{"/old", "/new/", 301, []string{"HEAD old", "GET old", "HEAD old.html", "GET old.html", "HEAD old/index.html", "GET old/index.html"}},
 	} {
 		origin.take()
 		w := request(h, http.MethodGet, tc.target, ranged.Clone())

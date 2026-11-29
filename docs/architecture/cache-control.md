@@ -57,6 +57,7 @@ cache_control:
 | Request | `cache_control.rules` see | `cache.rules` see |
 | --- | --- | --- |
 | `/guide/` | `/guide/` | `/guide/index.html` |
+| `/guide`, served from `guide.html` | `/guide` | `/guide.html` |
 | `/` | `/` | `/index.html` |
 | `/assets/app.js`, served as its Brotli variant | `/assets/app.js` | `/assets/app.js.br` |
 | `/a%20b.txt` | `/a b.txt` | `/a b.txt` |
@@ -67,7 +68,7 @@ So a projected `max-age` for a precompressed variant follows the rules that matc
 
 A `regex` sees the paths of the table too, so a pattern written for file names can miss a directory request or a precompressed variant:
 
-- In `cache_control.rules`, `.*\.html` does not match `/` or `/guide/`: a directory request keeps its trailing slash. Add `.*/` to cover directory requests: `.*/|.*\.html`.
+- In `cache_control.rules`, `.*\.html` does not match `/` or `/guide/`: a directory request keeps its trailing slash. Nor does it match `/guide` served from `guide.html`. Add `.*/[^./]*` to cover directory requests and paths whose last segment has no dot: `.*/[^./]*|.*\.html`.
 - In `cache.rules`, `.*\.js` does not match `/assets/app.js.br`: a precompressed variant keeps its suffix. Allow the suffix to cover the variants: `.*\.js(?:\.br|\.gz)?`.
 
 These rules use both patterns:
@@ -81,7 +82,7 @@ cache:
 cache_control:
   rules:
     - match:
-        regex: '.*/|.*\.html'
+        regex: '.*/[^./]*|.*\.html'
       value: no-cache
 ```
 
