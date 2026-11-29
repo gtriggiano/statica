@@ -37,7 +37,7 @@ func parseOK(t *testing.T, s string) *Config {
 
 func TestDefaultsAndExplicitValues(t *testing.T) {
 	c := parseOK(t, minimal)
-	if c.Server.Listen != "127.0.0.1:8080" || c.Admin.Listen != "127.0.0.1:9090" || c.Index != "index.html" || c.S3.Region != "" || c.S3.Prefix != "" {
+	if c.Server.Listen != "127.0.0.1:8080" || c.Admin.Listen != "127.0.0.1:9090" || c.Index != "index.html" || c.ImplicitExtension != "html" || c.S3.Region != "" || c.S3.Prefix != "" {
 		t.Fatalf("wrong core defaults: %#v", c)
 	}
 	if !c.Cache.Enabled || c.Cache.MaxBytes != 128<<20 || c.Cache.MaxEntries != 10000 || c.Cache.MaxObjectBytes != 2<<20 || c.Cache.MaxFillBytes != 32<<20 || c.Cache.MaxConcurrentFills != 16 || c.Cache.MaxWaitersPerKey != 64 || c.Cache.FillTimeout != 30*time.Second || c.Cache.TTL != 5*time.Minute || c.Cache.TTLMode != "ceiling" || c.Cache.NegativeTTL != 5*time.Second || c.Cache.StaleIfError != 0 || c.Cache.RequestDirectives != "honor" {
@@ -48,6 +48,14 @@ func TestDefaultsAndExplicitValues(t *testing.T) {
 	}
 	if c.Compression.Mode != "off" || c.SPA != nil || c.CORS != nil || c.Admin.OriginHealth != nil || c.Server.TLS != nil || c.CacheControl.Default != "auto" || c.Errors.AccessDenied != "not_found" || len(c.Observability.RedactQueryParams) != 9 {
 		t.Fatal("wrong opt-in defaults")
+	}
+}
+
+func TestImplicitExtensionValues(t *testing.T) {
+	for _, value := range []string{"html", "htm", "off"} {
+		if c := parseOK(t, minimal+"implicit_extension: "+value+"\n"); c.ImplicitExtension != value {
+			t.Fatalf("implicit_extension %q parsed as %q", value, c.ImplicitExtension)
+		}
 	}
 }
 
@@ -185,7 +193,7 @@ func TestValidationFailures(t *testing.T) {
 		{"ttlmode", minimal + "cache: {ttl_mode: origin}", "cache.ttl_mode"}, {"ttlmodeempty", minimal + "cache: {ttl_mode: ''}", "cache.ttl_mode"}, {"ttlmodecase", minimal + "cache: {ttl_mode: Fixed}", "cache.ttl_mode"}, {"rulettlmode", minimal + "cache: {rules: [{match: {prefix: /a/}, ttl_mode: ignore}]}", "cache.rules[0].ttl_mode"}, {"rulettlmodeempty", minimal + "cache: {rules: [{match: {prefix: /a/}, ttl_mode: ''}]}", "cache.rules[0].ttl_mode"},
 		{"requestdirectives", minimal + "cache: {request_directives: bypass}", "cache.request_directives"}, {"requestdirectivesempty", minimal + "cache: {request_directives: ''}", "cache.request_directives"}, {"requestdirectivesbool", minimal + "cache: {request_directives: false}", "cache.request_directives"}, {"rulerequestdirectives", minimal + "cache: {rules: [{match: {exact: /a}, request_directives: honour}]}", "cache.rules[0].request_directives"}, {"rulerequestdirectivesempty", minimal + "cache: {rules: [{match: {exact: /a}, request_directives: ''}]}", "cache.rules[0].request_directives"},
 		{"healthtimeout", minimal + "admin: {origin_health: {enabled: true, timeout: 30s}}", "admin.origin_health.timeout"}, {"healthstale", minimal + "admin: {origin_health: {enabled: true, max_staleness: 33s}}", "admin.origin_health.max_staleness"}, {"healthkey", minimal + "admin: {origin_health: {key: ../private}}", "admin.origin_health.key"},
-		{"badindex", minimal + "index: a/b.html", "index"}, {"badnotfound", minimal + "not_found: /404.html", "not_found"}, {"denial", minimal + "errors: {access_denied: ignore}", "errors.access_denied"}, {"compression", minimal + "compression: {mode: dynamic}", "compression.mode"}, {"offencodings", minimal + "compression: {encodings: []}", "compression.encodings"}, {"emptyencodings", minimal + "compression: {mode: precompressed, encodings: []}", "compression.encodings"}, {"duplicateencodings", minimal + "compression: {mode: precompressed, encodings: [br, br]}", "compression.encodings[1]"}, {"spashell", minimal + "spa: {}", "spa.fallback"}, {"spaincludes", minimal + "spa: {fallback: index.html, include_prefixes: []}", "spa.include_prefixes"}, {"spaexcludes", minimal + "spa: {fallback: index.html, exclude_prefixes: [/assets]}", "spa.exclude_prefixes[0]"},
+		{"badindex", minimal + "index: a/b.html", "index"}, {"implicitextension", minimal + "implicit_extension: .html", "implicit_extension"}, {"implicitextensioncase", minimal + "implicit_extension: HTML", "implicit_extension"}, {"implicitextensionempty", minimal + "implicit_extension: ''", "implicit_extension"}, {"implicitextensionbool", minimal + "implicit_extension: false", "implicit_extension"}, {"badnotfound", minimal + "not_found: /404.html", "not_found"}, {"denial", minimal + "errors: {access_denied: ignore}", "errors.access_denied"}, {"compression", minimal + "compression: {mode: dynamic}", "compression.mode"}, {"offencodings", minimal + "compression: {encodings: []}", "compression.encodings"}, {"emptyencodings", minimal + "compression: {mode: precompressed, encodings: []}", "compression.encodings"}, {"duplicateencodings", minimal + "compression: {mode: precompressed, encodings: [br, br]}", "compression.encodings[1]"}, {"spashell", minimal + "spa: {}", "spa.fallback"}, {"spaincludes", minimal + "spa: {fallback: index.html, include_prefixes: []}", "spa.include_prefixes"}, {"spaexcludes", minimal + "spa: {fallback: index.html, exclude_prefixes: [/assets]}", "spa.exclude_prefixes[0]"},
 		{"redactionempty", minimal + "observability: {redact_query_params: ['']}", "observability.redact_query_params[0]"}, {"redactionduplicate", minimal + "observability: {redact_query_params: [Token, token]}", "observability.redact_query_params[1]"}, {"loglevel", minimal + "observability: {log_level: trace}", "observability.log_level"}, {"corswildcard", minimal + "cors: {allowed_origins: ['*']}", "cors.allowed_origins[0]"}, {"corspath", minimal + "cors: {allowed_origins: ['https://example.com/path']}", "cors.allowed_origins[0]"}, {"corsdup", minimal + "cors: {allowed_origins: ['https://Example.com', 'https://example.com:443']}", "cors.allowed_origins[1]"}, {"cachecontrol", minimal + "cache_control: {default: 'max-age='}", "cache_control.default"},
 		{"websitestatus", minimal + "website_redirects: {status: 303}", "website_redirects.status"}, {"websitequery", minimal + "website_redirects: {query: unmatched}", "website_redirects.query"}, {"websitequeryempty", minimal + "website_redirects: {query: ''}", "website_redirects.query"},
 		{"clientstatus", minimal + "client_redirects: {status: 303}", "client_redirects.status"}, {"clientdetectempty", minimal + "client_redirects: {detect: []}", "client_redirects.detect"}, {"clientdetect", minimal + "client_redirects: {detect: [refresh]}", "client_redirects.detect[0]"}, {"clientdetectduplicate", minimal + "client_redirects: {detect: [script, script]}", "client_redirects.detect[1]"},

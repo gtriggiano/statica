@@ -148,8 +148,9 @@ var jsonSchemaNotes = map[string]jsonSchemaNote{
 	"cache.rules[].stale_if_error":     {doc: "Replaces cache.stale_if_error for the matching objects."},
 	"cache.rules[].request_directives": {doc: "Replaces cache.request_directives for the matching objects.", enum: []string{RequestDirectivesHonor, RequestDirectivesRevalidateOnly, RequestDirectivesIgnore}},
 
-	"index":     {doc: "Name of the directory index object: a request path ending in / reads <path><index>.", pattern: `^[^/]+$`},
-	"not_found": {doc: "Object key, relative to s3.prefix, of a custom 404 page. Without it, statica answers with a built-in plain-text 404 page.", minLength: 1},
+	"index":              {doc: "Name of the directory index object: a request path ending in / reads <path><index>.", pattern: `^[^/]+$`},
+	"implicit_extension": {doc: "Extension of the page that a request path without a trailing slash names when its own object does not exist: /guide reads guide.html before guide/index.html. off skips this candidate.", enum: []string{"html", "htm", "off"}},
+	"not_found":          {doc: "Object key, relative to s3.prefix, of a custom 404 page. Without it, statica answers with a built-in plain-text 404 page.", minLength: 1},
 
 	"errors":               {doc: "How statica answers some origin errors."},
 	"errors.access_denied": {doc: "Response to a 403 Forbidden from the origin: not_found answers 404 Not Found, bad_gateway answers 502 Bad Gateway.", enum: []string{"not_found", "bad_gateway"}},
@@ -168,10 +169,10 @@ var jsonSchemaNotes = map[string]jsonSchemaNote{
 	"website_redirects.query":    {doc: "What happens to the query of the request: drop removes it, preserve adds it to a destination that has no query.", enum: []string{"drop", "preserve"}},
 	"website_redirects.external": {doc: "true also follows https:// destinations on a host other than the request's."},
 
-	"client_redirects":                  {doc: "Answers with a redirect for an index object that is an HTML redirect page, which sends browsers to its destination with a meta refresh or a script. Without it, such a page is served as stored."},
+	"client_redirects":                  {doc: "Answers with a redirect for an index object or an implicit_extension object that is an HTML redirect page, which sends browsers to its destination with a meta refresh or a script. Without it, such a page is served as stored."},
 	"client_redirects.status":           {doc: "Status of the redirect.", intEnum: []int{301, 302, 307, 308}},
 	"client_redirects.detect":           {doc: "The redirects that can originate the response: meta_refresh, a meta refresh with a delay of zero, and script, a script that only sends the browser to one string. Every redirect of the page, listed or not, must lead to the same destination.", minItems: 1, unique: true, itemEnum: []string{"meta_refresh", "script"}},
-	"client_redirects.max_object_bytes": {doc: "Largest index object that statica reads to look for a redirect; a larger one is served as stored. Positive, at most 64KiB."},
+	"client_redirects.max_object_bytes": {doc: "Largest page that statica reads to look for a redirect; a larger one is served as stored. Positive, at most 64KiB."},
 	"client_redirects.query":            {doc: "What happens to the query of the request: drop removes it, preserve adds it to a destination that has no query.", enum: []string{"drop", "preserve"}},
 	"client_redirects.external":         {doc: "true also follows https:// destinations on a host other than the request's."},
 

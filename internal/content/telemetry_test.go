@@ -276,8 +276,8 @@ func TestCacheTelemetryIsComplete(t *testing.T) {
 		// The built-in 404 confirms missing.txt and missing.txt/index.html
 		// absent, and its observation reports the last lookup.
 		{name: "confirmed absence", do: get("/missing.txt", 404),
-			counts: map[string]float64{requests("miss"): 1, admissions(cache.ResultAdmitted): 2, fills(cache.FillNotFound): 2},
-			gauges: map[string]float64{"cache_entries": 3}},
+			counts: map[string]float64{requests("miss"): 1, admissions(cache.ResultAdmitted): 3, fills(cache.FillNotFound): 3},
+			gauges: map[string]float64{"cache_entries": 4}},
 		{name: "negative hits", do: then(get("/missing.txt", 404), head("/missing.txt", 404)), counts: map[string]float64{requests("negative_hit"): 2}},
 		{name: "request no-store", do: get("/file.txt", 200, "Cache-Control", "no-store"),
 			counts: map[string]float64{requests("bypass"): 1, bypasses(cache.ReasonRequestNoStore): 1}},
@@ -305,13 +305,13 @@ func TestCacheTelemetryIsComplete(t *testing.T) {
 		{name: "deleted object is missing", do: then(func(_ *testing.T, r *telemetryRig) {
 			answerConditional(r, &storage.Error{Kind: storage.NotFound, Size: -1})
 		}, get("/file.txt", 404)),
-			counts: map[string]float64{revalidations(cache.RevalidationMissing): 1, fills(cache.FillNotFound): 2, admissions(cache.ResultReplaced): 1, admissions(cache.ResultAdmitted): 1, requests("miss"): 1}},
+			counts: map[string]float64{revalidations(cache.RevalidationMissing): 1, fills(cache.FillNotFound): 3, admissions(cache.ResultReplaced): 1, admissions(cache.ResultAdmitted): 2, requests("miss"): 1}},
 		{name: "cold HEAD stores metadata", do: then(head("/style.css", 200), head("/style.css", 200)),
 			counts: map[string]float64{requests("miss"): 1, requests("metadata_hit"): 1, admissions(cache.ResultAdmitted): 1}},
 		{name: "expired metadata", do: then(advance(expire), head("/style.css", 200)),
 			counts: map[string]float64{expired(cache.KindMetadata): 1, admissions(cache.ResultReplaced): 1, requests("miss"): 1}},
 		{name: "expired negatives", do: get("/missing.txt", 404),
-			counts: map[string]float64{expired(cache.KindNegative): 2, fills(cache.FillNotFound): 2, admissions(cache.ResultReplaced): 2, requests("miss"): 1}},
+			counts: map[string]float64{expired(cache.KindNegative): 3, fills(cache.FillNotFound): 3, admissions(cache.ResultReplaced): 3, requests("miss"): 1}},
 		{name: "coalesced fill", do: func(t *testing.T, r *telemetryRig) {
 			const n = 4
 			r.origin.set("popular.txt", memObject{strings.Repeat("p", 100), fixtureMeta(`"pop"`, "", 0)})
@@ -355,7 +355,7 @@ func TestCacheTelemetryIsComplete(t *testing.T) {
 	for k := range small.play(t, []telemetryStep{
 		{name: "metadata entry", do: head("/file.txt", 200), counts: map[string]float64{requests("miss"): 1, admissions(cache.ResultAdmitted): 1}},
 		{name: "negatives evict metadata, then each other", do: get("/missing.txt", 404),
-			counts: map[string]float64{requests("miss"): 1, admissions(cache.ResultAdmitted): 2, fills(cache.FillNotFound): 2, evictions(cache.KindMetadata): 1, evictions(cache.KindNegative): 1}},
+			counts: map[string]float64{requests("miss"): 1, admissions(cache.ResultAdmitted): 3, fills(cache.FillNotFound): 3, evictions(cache.KindMetadata): 1, evictions(cache.KindNegative): 2}},
 		{name: "body evicts negative", do: get("/cc.txt", 200),
 			counts: map[string]float64{requests("miss"): 1, admissions(cache.ResultAdmitted): 1, fills(cache.FillAdmitted): 1, evictions(cache.KindNegative): 1}},
 		{name: "body evicts body", do: get("/style.css", 200),

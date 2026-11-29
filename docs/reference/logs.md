@@ -172,7 +172,7 @@ The fields, in order:
 | `cache_reason` | With `cache=bypass` | See [`cache_reason`](#cache-reason). |
 | `cache_coalesced` | Only `true` | The request joined a shared fill that another request started. |
 | `origin_key` | When object headers were sent, or a website redirect or the redirect of a redirect page was sent | The full object key, publication prefix included, including for `HEAD`, 304, 412, 206 and interrupted transfers. |
-| `redirect` | With [`website_redirects`](./configuration.md#website-redirects), when the object at the exact key or an index object declares a website redirect location; with [`client_redirects`](./configuration.md#client-redirects), when an index object is a redirect page | `website_redirect_location`, `meta_refresh` or `script`: see [`redirect`](#redirect). |
+| `redirect` | With [`website_redirects`](./configuration.md#website-redirects), when the object at the exact key, an `implicit_extension` object or an index object declares a website redirect location; with [`client_redirects`](./configuration.md#client-redirects), when an index object or an `implicit_extension` object is a redirect page | `website_redirect_location`, `meta_refresh` or `script`: see [`redirect`](#redirect). |
 | `location` | When the redirect that `redirect` names was sent | The `Location` sent, with redacted query values, cut to 8 KiB. Absent when the destination was not accepted and the request was answered as without `website_redirects` or `client_redirects`, and on the 414 for a `Location` longer than 8 KiB. |
 | `duration_ms` | Always | From the moment statica's handler received the request until the response ended. |
 | `ttfb_ms` | When a status was sent | Until the status and headers were sent. |
@@ -301,6 +301,7 @@ How statica selected the object, independently of the status. [Request flow](../
 | Value | Meaning |
 | --- | --- |
 | `ordinary` | The object at the exact key. |
+| `implicit_extension` | The object at the exact key with the [`implicit_extension`](./configuration.md#implicit-extension) appended, for a path without a trailing slash. |
 | `index` | The `index` object of a path ending in `/`, or a 308 redirect that adds the slash. |
 | `spa` | The SPA shell, `spa.fallback`. |
 | `not_found` | A 404 for a missing object: the `not_found` object or the built-in page. |
@@ -312,12 +313,12 @@ The source of a redirect that the selected object declares, whether or not stati
 | Value | Meaning |
 | --- | --- |
 | `website_redirect_location` | The object's `x-amz-website-redirect-location` metadata, with [`website_redirects`](./configuration.md#website-redirects). |
-| `meta_refresh` | A meta refresh in an index page, with [`client_redirects`](./configuration.md#client-redirects), also when a script of the page leads to the same destination. |
-| `script` | A script redirect in an index page, with `client_redirects`, when no meta refresh can originate the redirect ([`client_redirects.detect`](./configuration.md#client-redirects-detect)). |
+| `meta_refresh` | A meta refresh in a page that `client_redirects` reads, with [`client_redirects`](./configuration.md#client-redirects), also when a script of the page leads to the same destination. |
+| `script` | A script redirect in a page that `client_redirects` reads, when no meta refresh can originate the redirect ([`client_redirects.detect`](./configuration.md#client-redirects-detect)). |
 
 ### `cache`
 
-The outcome of the memory cache lookup that decided the response. Absent with `cache.enabled: false`. A range request is decided on metadata: when its bytes then come through the memory cache, the field is the outcome of that body read, otherwise the outcome of the metadata read ([ranges in the memory cache](../architecture/memory-cache.md#ranges)). Likewise, a `GET` whose redirect or page comes from an index page that [`client_redirects`](./configuration.md#client-redirects) read apart from resolution reports the outcome of that read; a `HEAD` keeps the outcome of its metadata read.
+The outcome of the memory cache lookup that decided the response. Absent with `cache.enabled: false`. A range request is decided on metadata: when its bytes then come through the memory cache, the field is the outcome of that body read, otherwise the outcome of the metadata read ([ranges in the memory cache](../architecture/memory-cache.md#ranges)). Likewise, a `GET` whose redirect or page comes from a page that [`client_redirects`](./configuration.md#client-redirects) read apart from resolution reports the outcome of that read; a `HEAD` keeps the outcome of its metadata read.
 
 | Value | Meaning |
 | --- | --- |

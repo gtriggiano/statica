@@ -45,7 +45,7 @@ spa:
   exclude_prefixes: [/app/assets/]
 ```
 
-Only paths under `/app/` get the shell, `app/index.html`; the rest of the site keeps ordinary 404 responses. A prefix matches at a segment boundary: `/app/` covers `/app` and `/app/orders/42`, not `/application`. A request for `/app` gets 308 Permanent Redirect to `/app/` when `app/index.html` exists, like any directory with an index object.
+Only paths under `/app/` get the shell, `app/index.html`; the rest of the site keeps ordinary 404 responses. A prefix matches at a segment boundary: `/app/` covers `/app` and `/app/orders/42`, not `/application`. A request for `/app` gets 308 Permanent Redirect to `/app/` when `app/index.html` exists and `app.html` does not, like any directory with an index object.
 
 ## Exclude paths that must stay 404
 
@@ -149,7 +149,7 @@ Every eligible URL without an object gets the shell with 200 OK, mistyped and ob
 :::
 
 - **Origin errors never become the shell.** A 403 Forbidden, a timeout or a provider error on any lookup, the shell's own included, ends the request with that error.
-- **Every route costs origin lookups.** Before serving the shell, statica confirms that the route has no object of its own and no index object: it reads the exact key and the index key (only the index key for a path ending in `/`), plus their variants with [precompressed files](./precompressed-files.md). Each confirmed absence becomes a negative entry for [`cache.negative_ttl`](../reference/configuration.md#cache-negative-ttl), so a route repeated within that time is answered from memory, while a new route, such as a new order ID, reads the origin again.
+- **Every route costs origin lookups.** Before serving the shell, statica confirms that the route has no object of its own, no page with the [implicit extension](../reference/configuration.md#implicit-extension) and no index object: it reads the exact key, the implicit extension key and the index key (only the index key for a path ending in `/`), plus their variants with [precompressed files](./precompressed-files.md). Each confirmed absence becomes a negative entry for [`cache.negative_ttl`](../reference/configuration.md#cache-negative-ttl), so a route repeated within that time is answered from memory, while a new route, such as a new order ID, reads the origin again.
 - **Negative entries per route fill the memory cache.** They count against [`cache.max_entries`](../reference/configuration.md#cache-max-entries) like any other entry, so many distinct routes can push objects out of memory. A `cache.rules` entry with `negative_ttl: 0s` for the route namespace stores none, at the price of reading the origin for every route request.
 - **Redirect rules run first.** A [`redirects`](./redirects.md) rule that matches a route answers before any lookup.
 

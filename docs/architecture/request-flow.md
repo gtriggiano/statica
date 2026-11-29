@@ -102,12 +102,14 @@ Resolution tries a fixed sequence of candidates. Each candidate is read through 
 ```mermaid
 flowchart TD
   accTitle: Resolving a path to an object
-  accDescr: A path ending with a slash reads its index object directly. Any other path reads its exact key first and, only when that key is confirmed missing, reads the path's index object; if that exists, the response is a 308 redirect to the path with a trailing slash, query kept. A found object is served with 200. When every candidate is missing, an eligible single-page-app route gets the shell with 200 and no-store, otherwise the not_found object is served with 404, or the built-in 404 body when it is missing or not set. Any read outcome other than a confirmed absence stops the chain with an error response.
+  accDescr: A path ending with a slash reads its index object directly. Any other path reads its exact key first. Only when that key is confirmed missing does it read the path with the implicit extension appended, unless implicit_extension is off or the path already ends with that extension, and then the path's index object; if the index object exists, the response is a 308 redirect to the path with a trailing slash, query kept. A found object is served with 200. When every candidate is missing, an eligible single-page-app route gets the shell with 200 and no-store, otherwise the not_found object is served with 404, or the built-in 404 body when it is missing or not set. Any read outcome other than a confirmed absence stops the chain with an error response.
   T{"Path ends<br/>with a slash?"} -->|yes| I["Read path + index"]
   T -->|no| X["Read the exact key"]
   X -->|found| O["200 with the object"]
   I -->|found| O
-  X -->|missing| J["Read path + / + index"]
+  X -->|missing| E["Read path + .html or .htm<br/>unless off or already there"]
+  E -->|found| O
+  E -->|"missing or skipped"| J["Read path + / + index"]
   J -->|found| R["308 to path + /<br/>query kept"]
   I -->|missing| S["SPA shell, if the route is eligible"]
   J -->|missing| S
@@ -120,18 +122,20 @@ flowchart TD
 ### Candidates
 
 1. **A path that ends with a slash** reads `<path><index>` directly, for example `docs/guide/index.html` for `/guide/`. No prefix is ever listed to find out whether it exists. The exact key without the slash is not tried.
-2. **Any other path** reads its exact key. When that key is confirmed missing, resolution reads `<path>/<index>`. If that object exists, the response is 308 Permanent Redirect to the same path with a trailing slash, with the query kept exactly as sent: `/guide?lang=en` gets `Location: /guide/?lang=en`. The `Location` is a relative reference (path and query), and the index object's body is not sent.
-3. **The single-page-app shell.** When [`spa`](../reference/configuration.md#spa) is configured and the route is eligible, a request that accepts `text/html` gets the shell object with 200 and `Cache-Control: no-store`. [SPA fallback](./spa-fallback.md) describes the eligibility rules.
-4. **The custom 404 page.** When [`not_found`](../reference/configuration.md#not-found) is set, that object is read once. If it exists, the response is 404 Not Found with its body and `Content-Type`, `Cache-Control: no-store`, and no `ETag` or `Last-Modified`. Conditional and range headers do not apply to it.
-5. **The built-in 404.** Otherwise the response is 404 Not Found with a plain-text body and `Cache-Control: no-store`.
+2. **Any other path** reads its exact key.
+3. **The implicit extension.** When the exact key is confirmed missing, resolution reads `<path>.html`, or `<path>.htm`, as [`implicit_extension`](../reference/configuration.md#implicit-extension) selects: `/guide` reads `docs/guide.html`. If that object exists, it is served with 200, without a redirect. This candidate is skipped when the path already ends with the extension, ignoring case, as `/guide.html` does, and for every path with `implicit_extension: off`.
+4. **The index object behind a redirect.** When that object is confirmed missing too, resolution reads `<path>/<index>`. If that object exists, the response is 308 Permanent Redirect to the same path with a trailing slash, with the query kept exactly as sent: `/guide?lang=en` gets `Location: /guide/?lang=en`. The `Location` is a relative reference (path and query), and the index object's body is not sent.
+5. **The single-page-app shell.** When [`spa`](../reference/configuration.md#spa) is configured and the route is eligible, a request that accepts `text/html` gets the shell object with 200 and `Cache-Control: no-store`. [SPA fallback](./spa-fallback.md) describes the eligibility rules.
+6. **The custom 404 page.** When [`not_found`](../reference/configuration.md#not-found) is set, that object is read once. If it exists, the response is 404 Not Found with its body and `Content-Type`, `Cache-Control: no-store`, and no `ETag` or `Last-Modified`. Conditional and range headers do not apply to it.
+7. **The built-in 404.** Otherwise the response is 404 Not Found with a plain-text body and `Cache-Control: no-store`.
 
-The access log records which candidate answered in its [`resolution`](../reference/logs.md#resolution) field: `ordinary` for the exact key, `index` for an index object or the 308, `spa` for the shell, and `not_found` for both 404 responses.
+The access log records which candidate answered in its [`resolution`](../reference/logs.md#resolution) field: `ordinary` for the exact key, `implicit_extension` for the object of the implicit extension, `index` for an index object or the 308, `spa` for the shell, and `not_found` for both 404 responses.
 
 The `index`, `not_found` and `spa.fallback` settings name objects relative to the publication prefix. They are object keys, not request paths, so the hidden-segment rule does not apply to them. [Publish a site to S3](../guide/publishing.md) shows how to lay out the bucket for this order.
 
 ### Website redirects
 
-With [`website_redirects`](../reference/configuration.md#website-redirects), an object that declares a destination in its `x-amz-website-redirect-location` metadata answers with a redirect instead of its content, as S3 website hosting does. This applies to the object at the exact key and to an index object, not to the SPA shell or the `not_found` object:
+With [`website_redirects`](../reference/configuration.md#website-redirects), an object that declares a destination in its `x-amz-website-redirect-location` metadata answers with a redirect instead of its content, as S3 website hosting does. This applies to the object at the exact key, to the object of the implicit extension and to an index object, not to the SPA shell or the `not_found` object:
 
 - The response has `website_redirects.status`, a `Location` built from the destination and `Cache-Control: no-store`. The index object of a path without a trailing slash answers the same way, without the 308 that adds the slash.
 - The redirect comes before the conditional and `Range` headers, so a request that carries them gets the redirect too. It is decided on the object's metadata: a `HEAD` reads no body.
@@ -141,9 +145,9 @@ With [`website_redirects`](../reference/configuration.md#website-redirects), an 
 
 ### Redirect pages
 
-Static site generators publish a moved page as a small HTML page that sends browsers to its new URL with a meta refresh or a script. With [`client_redirects`](../reference/configuration.md#client-redirects), statica answers with a redirect for such a page. This applies to index objects only, not to the object at an exact key, the SPA shell or the `not_found` object:
+Static site generators publish a moved page as a small HTML page that sends browsers to its new URL with a meta refresh or a script. With [`client_redirects`](../reference/configuration.md#client-redirects), statica answers with a redirect for such a page. This applies to index objects and to the object of the implicit extension, not to the object at an exact key, the SPA shell or the `not_found` object:
 
-- After resolution has selected an index object, or the index object behind the 308 that adds the slash, and no website redirect answered, statica reads the page when it is HTML, has no `Content-Encoding` and is at most [`client_redirects.max_object_bytes`](../reference/configuration.md#client-redirects-max-object-bytes). A `GET` uses the body that resolution reads, also behind the 308. A `HEAD`, a range request and a request that selects a precompressed variant read the canonical object once more, through the memory cache.
+- After resolution has selected an index object, the index object behind the 308 that adds the slash, or the object of the implicit extension, and no website redirect answered, statica reads the page when it is HTML, has no `Content-Encoding` and is at most [`client_redirects.max_object_bytes`](../reference/configuration.md#client-redirects-max-object-bytes). A `GET` uses the body that resolution reads, also behind the 308. A `HEAD`, a range request and a request that selects a precompressed variant read the canonical object once more, through the memory cache.
 - When the page declares one destination that statica accepts, as [`client_redirects.detect`](../reference/configuration.md#client-redirects-detect) describes, the response has `client_redirects.status`, a `Location` and `Cache-Control: no-store`, before the conditional and `Range` headers. The index object of a path without a trailing slash answers without the 308.
 - Any other page is served as stored, and a `GET` for it, with or without a range, uses the bytes already read. The access log records `redirect=meta_refresh` or `redirect=script` when a destination was found, and `location` only when it was sent.
 - The page read follows the rules of the object reads: a failure is an error response, never the page served without its check, and a page that changed or disappeared since its selection restarts resolution once, then answers 503 Service Unavailable.
@@ -168,12 +172,12 @@ A fallback after a failure would hide the failure: a denied or unreachable objec
 A `HEAD` request cannot confirm an absence by itself: the same key is then read with `GetObject` before the object counts as missing, so a `HEAD` answered that way reads the key twice ([HEAD requests](./memory-cache.md#head-requests)).
 
 ::: warning
-Every candidate key must fit in 1024 bytes when it is built. When the exact key is confirmed missing but `<path>/<index>` would be longer than 1024 bytes, the request gets 414 URI Too Long instead of 404 Not Found. With [`compression.mode`](../reference/configuration.md#compression-mode) set to `precompressed`, a variant key longer than 1024 bytes has the same effect.
+Every candidate key must fit in 1024 bytes when it is built. When the exact key is confirmed missing but the key of the implicit extension or `<path>/<index>` would be longer than 1024 bytes, the request gets 414 URI Too Long instead of 404 Not Found. With [`compression.mode`](../reference/configuration.md#compression-mode) set to `precompressed`, a variant key longer than 1024 bytes has the same effect.
 :::
 
 ### Bounds on candidates and reads
 
-A request reads at most four candidates: the exact key, the index object, the single-page-app shell and the `not_found` object. With `compression.mode: precompressed`, each candidate can add its `.br` and `.gz` variants, for at most 12 distinct object keys per request. Each key is read at most once per request: a key already confirmed missing, or a candidate that repeats an earlier one, such as `not_found: index.html` for a request to `/`, counts as missing without another read. Each of these reads can make up to [`s3.max_attempts`](../reference/configuration.md#s3-max-attempts) attempts at the origin.
+A request reads at most five candidates: the exact key, the object of the implicit extension, the index object, the single-page-app shell and the `not_found` object. With `compression.mode: precompressed`, each candidate can add its `.br` and `.gz` variants, for at most 15 distinct object keys per request. Each key is read at most once per request: a key already confirmed missing, or a candidate that repeats an earlier one, such as `not_found: index.html` for a request to `/`, counts as missing without another read. Each of these reads can make up to [`s3.max_attempts`](../reference/configuration.md#s3-max-attempts) attempts at the origin.
 
 ### The query never selects an object
 

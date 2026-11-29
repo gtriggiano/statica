@@ -268,7 +268,7 @@ flowchart TD
 
 A `GET` whose origin answer is a 404 with the error code `NoSuchKey` stores a negative entry for the key. It lives for the object's `negative_ttl` (`cache.negative_ttl`, or a rule's value) from the time of that answer. While it is fresh, `GET` and `HEAD` requests for the key are answered as missing without an origin read, and the access log shows `cache=negative_hit`. A request with `no-cache` or `max-age=0` asks the origin again, unless the object's `request_directives` is `ignore`. With a `negative_ttl` of `0s`, nothing is stored and an existing entry for the key is removed.
 
-Resolution reads one key per candidate, so one missing page can leave several negative entries. A request for `/about` that ends in the built-in 404 leaves entries for the keys of `/about` and `/about/index.html`, and with `compression.mode: precompressed` one for each variant it tried.
+Resolution reads one key per candidate, so one missing page can leave several negative entries. A request for `/about` that ends in the built-in 404 leaves entries for the keys of `/about`, `/about.html` and `/about/index.html`, and with `compression.mode: precompressed` one for each variant it tried.
 
 No negative entry is ever stored for a 403, for a 404 without `NoSuchKey`, or for any other error. A `HEAD` cannot confirm an absence by itself: the `GET` that confirms it stores the negative entry that later `HEAD` and range requests reuse (see [HEAD requests](#head-requests)).
 
@@ -303,7 +303,7 @@ Otherwise the `HEAD` sends its own `HeadObject` to the origin, within its own de
 - A 403 removes the entry and serves no stale copy; other failures can serve the stale entry under stale-if-error, as for a `GET`.
 - S3 answers a missing object to a `HeadObject` with a 404 that carries no error code, so a `HEAD` cannot confirm an absence by itself. Resolution then reads the same key with an ordinary `GET` through the memory cache, a shared fill like any other. If the object is missing, that `GET` stores the negative entry that later `HEAD` and range requests reuse; if the object exists after all, it downloads and stores the object like any `GET` miss.
 
-With [`client_redirects`](../reference/configuration.md#client-redirects), a `HEAD` or a range request for an index page that statica checks for a redirect also reads the page's body, through the memory cache as a `GET` does, so the body can be stored and found in memory by later requests ([redirect pages](./request-flow.md#redirect-pages)).
+With [`client_redirects`](../reference/configuration.md#client-redirects), a `HEAD` or a range request for a page that statica checks for a redirect also reads the page's body, through the memory cache as a `GET` does, so the body can be stored and found in memory by later requests ([redirect pages](./request-flow.md#redirect-pages)).
 
 ## Ranges
 

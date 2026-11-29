@@ -555,6 +555,23 @@
       ],
       "default": "index.html"
     },
+    "implicit_extension": {
+      "description": "Extension of the page that a request path without a trailing slash names when its own object does not exist: /guide reads guide.html before guide/index.html. off skips this candidate.",
+      "type": "string",
+      "anyOf": [
+        {
+          "enum": [
+            "html",
+            "htm",
+            "off"
+          ]
+        },
+        {
+          "$ref": "#/$defs/environment"
+        }
+      ],
+      "default": "html"
+    },
     "not_found": {
       "description": "Object key, relative to s3.prefix, of a custom 404 page. Without it, statica answers with a built-in plain-text 404 page.",
       "type": "string",
@@ -704,7 +721,7 @@
       }
     },
     "client_redirects": {
-      "description": "Answers with a redirect for an index object that is an HTML redirect page, which sends browsers to its destination with a meta refresh or a script. Without it, such a page is served as stored.",
+      "description": "Answers with a redirect for an index object or an implicit_extension object that is an HTML redirect page, which sends browsers to its destination with a meta refresh or a script. Without it, such a page is served as stored.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -744,7 +761,7 @@
           ]
         },
         "max_object_bytes": {
-          "description": "Largest index object that statica reads to look for a redirect; a larger one is served as stored. Positive, at most 64KiB.",
+          "description": "Largest page that statica reads to look for a redirect; a larger one is served as stored. Positive, at most 64KiB.",
           "$ref": "#/$defs/byteSize",
           "default": "8KiB"
         },

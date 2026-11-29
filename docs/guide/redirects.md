@@ -193,7 +193,7 @@ Store an object at the old path with its destination. Its content is not served,
 aws s3api put-object --bucket example-site --key old-page/index.html --website-redirect-location /new-page/
 ```
 
-- Requests for `/old-page/` and `/old-page` both get 301 with `Location: /new-page/`: the index object redirects without the 308 that adds the slash. An object at an exact key, such as `old.html`, redirects too.
+- Requests for `/old-page/` and `/old-page` both get 301 with `Location: /new-page/`: the index object redirects without the 308 that adds the slash. An object such as `old.html` redirects too, for `/old.html` and for `/old`.
 - The destination is a path from the site's root, such as `/new-page/`, or an `https://` URL. An `https://` URL must name the host of the request, unless you set [`website_redirects.external`](../reference/configuration.md#website-redirects-external) to `true`.
 - By default the request's query is added to a destination that has none ([`website_redirects.query`](../reference/configuration.md#website-redirects-query)), and a fragment in the destination is kept.
 - The `redirects` rules run first: a rule that matches the path wins over the object.
@@ -219,7 +219,7 @@ level=info event=http_request host=127.0.0.1 method=HEAD path="/old-page/?ref=fe
 
 ## Redirect with HTML pages
 
-Static site generators publish a moved page as a small HTML page that sends browsers to the new URL, such as the aliases of Hugo, the `redirect_from` pages of Jekyll and the redirect plugins of Docusaurus and MkDocs. Such a page is an index object, such as `old-page/index.html`, with a meta refresh, a script, or both:
+Static site generators publish a moved page as a small HTML page that sends browsers to the new URL, such as the aliases of Hugo, the `redirect_from` pages of Jekyll and the redirect plugins of Docusaurus and MkDocs. Such a page is an index object, such as `old-page/index.html`, or a page that the [implicit extension](../reference/configuration.md#implicit-extension) reaches, such as `old-page.html`, with a meta refresh, a script, or both:
 
 ```html
 <!DOCTYPE html>
@@ -238,7 +238,7 @@ client_redirects:
   status: 301
 ```
 
-- Requests for `/old-page/` and `/old-page` both get 301 with `Location: /new-page/`: the index object redirects without the 308 that adds the slash. Only index objects are read: a redirect page at an exact key, such as `old.html`, is served as stored.
+- Requests for `/old-page/` and `/old-page` both get 301 with `Location: /new-page/`: the index object redirects without the 308 that adds the slash. A page such as `old.html` redirects `/old`, which reads it through the [implicit extension](../reference/configuration.md#implicit-extension), but `/old.html` gets it as stored: statica reads no page at an exact key.
 - A relative destination, such as `../new-page/`, is resolved against the old page's URL. An `https://` URL must name the host of the request, unless you set [`client_redirects.external`](../reference/configuration.md#client-redirects-external) to `true`.
 - By default the request's query is added to a destination that has none ([`client_redirects.query`](../reference/configuration.md#client-redirects-query)), and a fragment in the destination is kept.
 - The `redirects` rules run first, then the [website redirect](#redirect-with-object-metadata) of the object, if any.
@@ -273,10 +273,10 @@ A page that still answers 200 is served as stored. Its access event has `redirec
 - **A website redirect that statica does not accept is ignored.** An `http://` destination, a relative one such as `new-page/`, or an `https://` URL to another host without `external: true` is ignored: the object is served as stored, often as an empty page, or a path without a trailing slash gets the 308 that adds it. The access event then has `redirect=website_redirect_location` and no `location`.
 - **Upload a redirect as a new object.** A metadata-only change, such as `aws s3 cp` of an object onto itself with `--website-redirect`, keeps the `ETag` of a nonempty object, and the memory cache keeps serving its copy without the redirect until the entry leaves the cache. `put-object` with an empty body, as above, takes effect when the cached entry expires.
 - **Ambiguous pages are served as stored.** A page whose meta refreshes and scripts lead to different destinations is not a redirect, and neither is a page with a script that uses `location` for anything else, such as a script that picks a language. A meta refresh with a delay, such as `content="5; url=/new/"`, or inside `<noscript>` does not count ([`client_redirects.detect`](../reference/configuration.md#client-redirects-detect)).
-- **A page cannot redirect to itself.** A destination such as `./` or `#top`, or the page's own URL, with or without its trailing slash, is ignored and the page is served.
-- **Redirect pages must be small.** An index page larger than [`client_redirects.max_object_bytes`](../reference/configuration.md#client-redirects-max-object-bytes), `8KiB` by default, is not read, and is served as stored. So is a page stored with a `Content-Encoding` or a `Content-Type` other than `text/html`.
+- **A page cannot redirect to itself.** A destination such as `#top`, or the page's own URL, is ignored and the page is served. For an index page, `./` and its URL without the trailing slash count too.
+- **Redirect pages must be small.** A page larger than [`client_redirects.max_object_bytes`](../reference/configuration.md#client-redirects-max-object-bytes), `8KiB` by default, is not read, and is served as stored. So is a page stored with a `Content-Encoding` or a `Content-Type` other than `text/html`.
 - **Destinations must be valid URLs.** A destination with a space or a non-ASCII character, such as `/café/`, is not accepted: write it percent-encoded, as `/caf%C3%A9/`. An `http://` destination is not accepted either.
-- **The trailing-slash redirect is separate.** statica's own 308 from `/guide` to `/guide/` happens during resolution, after the rules, and only when `guide/index.html` exists ([Publish a site to S3](./publishing.md)).
+- **The trailing-slash redirect is separate.** statica's own 308 from `/guide` to `/guide/` happens during resolution, after the rules, and only when `guide.html` does not exist and `guide/index.html` does ([Publish a site to S3](./publishing.md)).
 
 ## Related pages
 

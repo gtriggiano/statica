@@ -28,7 +28,7 @@ statica does this with one YAML file and read access to the bucket. It signs its
 
 ## Features
 
-- **Website paths.** The [`index`](../reference/configuration.md#index) object for paths that end in `/`, a redirect that adds a missing trailing slash, and an optional custom 404 page ([Publish a site to S3](./publishing.md)).
+- **Website paths.** The [`index`](../reference/configuration.md#index) object for paths that end in `/`, pages served without their `.html` extension, a redirect that adds a missing trailing slash, and an optional custom 404 page ([Publish a site to S3](./publishing.md)).
 - **Redirect rules.** Path placeholders and query handling, answered without reading the bucket ([Configure redirects](./redirects.md)).
 - **Single-page apps.** An app shell for client-side routes ([Serve a single-page application](./single-page-apps.md)).
 - **Precompressed files.** The Brotli and gzip variants that you publish next to an object ([Serve precompressed files](./precompressed-files.md)).
@@ -54,7 +54,7 @@ One YAML file configures an instance. Only [`s3.bucket`](../reference/configurat
 | [`hosts`](../reference/configuration.md#hosts) | The hostnames that the instance accepts. | [Run behind a reverse proxy, CDN or ingress](./behind-a-proxy.md) |
 | [`cache`](../reference/configuration.md#cache) | The memory cache: limits, lifetimes and per-path rules. | [Tune the memory cache](./cache-tuning.md) |
 | [`cache_control`](../reference/configuration.md#cache-control) | The `Cache-Control` sent to browsers and CDNs. | [Control browser and CDN caching](./browser-caching.md) |
-| [`index`](../reference/configuration.md#index), [`not_found`](../reference/configuration.md#not-found), [`spa`](../reference/configuration.md#spa) | Index objects, the custom 404 page and the single-page-app shell. | [Publish a site to S3](./publishing.md), [Serve a single-page application](./single-page-apps.md) |
+| [`index`](../reference/configuration.md#index), [`implicit_extension`](../reference/configuration.md#implicit-extension), [`not_found`](../reference/configuration.md#not-found), [`spa`](../reference/configuration.md#spa) | Index objects, pages served without their extension, the custom 404 page and the single-page-app shell. | [Publish a site to S3](./publishing.md), [Serve a single-page application](./single-page-apps.md) |
 | [`redirects`](../reference/configuration.md#redirects) | Redirect rules. | [Configure redirects](./redirects.md) |
 | [`headers`](../reference/configuration.md#headers), [`cors`](../reference/configuration.md#cors) | Response headers and CORS grants. | [Response headers and CORS](./headers-and-cors.md) |
 | [`compression`](../reference/configuration.md#compression) | Precompressed variants. | [Serve precompressed files](./precompressed-files.md) |

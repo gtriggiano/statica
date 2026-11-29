@@ -23,7 +23,7 @@ compression:
 
 ## Sibling naming
 
-A sibling's object key is the canonical key plus a fixed suffix: `.br` for Brotli and `.gz` for gzip. For the URL `/guide/` with the index object `index.html`, the candidates are `guide/index.html`, `guide/index.html.br` and `guide/index.html.gz` (under the publication prefix). Every object statica resolves is negotiated this way: ordinary objects, index objects, the SPA shell and the custom 404 page. statica does not check that a sibling holds the same content as its canonical object: publish them together.
+A sibling's object key is the canonical key plus a fixed suffix: `.br` for Brotli and `.gz` for gzip. For the URL `/guide/` with the index object `index.html`, the candidates are `guide/index.html`, `guide/index.html.br` and `guide/index.html.gz` (under the publication prefix). Every object statica resolves is negotiated this way: ordinary objects, implicit extension objects, index objects, the SPA shell and the custom 404 page. statica does not check that a sibling holds the same content as its canonical object: publish them together.
 
 ## Negotiation
 
@@ -128,7 +128,7 @@ Every response built from resolution carries `Vary: Accept-Encoding`, in both mo
 ## Cost in origin lookups
 
 - Without sibling discovery (`off` mode, or a request without `Accept-Encoding`), each logical object costs one key.
-- With discovery, each logical object costs the canonical key plus one key per acceptable configured coding, tried in order until one exists: at most three keys. A URL can involve up to four logical objects (exact key, index key, SPA shell, custom 404 page), so resolving a request reads at most twelve distinct keys, and never looks up the same key twice.
+- With discovery, each logical object costs the canonical key plus one key per acceptable configured coding, tried in order until one exists: at most three keys. A URL can involve up to five logical objects (exact key, implicit extension key, index key, SPA shell, custom 404 page), so resolving a request reads at most fifteen distinct keys, and never looks up the same key twice.
 - Missing siblings become negative entries for `cache.negative_ttl`, like any missing object. Objects you do not publish variants for, such as images, still cost their sibling lookups again whenever those entries expire.
 - For a HEAD request, a missing key that is not in memory costs two origin operations: the HEAD and the GET that confirms the absence ([HEAD requests](./memory-cache.md#head-requests)).
 - `statica_origin_operations_total` counts these lookups by operation, result (for example `not_found`) and purpose.

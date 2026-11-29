@@ -82,7 +82,7 @@ Go's HTTP server also answers some malformed requests with 400 before statica se
 
 1. **Access is denied, and masked.** With the default `errors.access_denied: not_found`, an origin 403 Forbidden becomes a 404. Wrong credentials and a bucket policy that denies reads both answer 403, so every URL answers 404 ([what counts as a denial](../architecture/access-denied.md#what-counts-as-a-denial)).
 2. **The publication prefix is wrong.** The objects are not where statica looks for them, and every lookup finds nothing.
-3. **On AWS S3, `s3:ListBucket` is missing.** S3 then answers 403 for every missing object, so missing URLs become masked denials, and a path without a trailing slash no longer redirects to its index object ([AWS without `s3:ListBucket`](../architecture/access-denied.md#aws-without-s3-listbucket)).
+3. **On AWS S3, `s3:ListBucket` is missing.** S3 then answers 403 for every missing object, so missing URLs become masked denials, and a path without a trailing slash no longer serves its `.html` page or redirects to its index object ([AWS without `s3:ListBucket`](../architecture/access-denied.md#aws-without-s3-listbucket)).
 
 **Confirm.** Read the access event of a request that should succeed:
 

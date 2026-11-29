@@ -4,7 +4,7 @@ When the origin answers 403 Forbidden, **statica** treats the answer as a failur
 
 ## What counts as a denial
 
-Every origin response with status 403 to a GET or HEAD is a denial, whatever error code the provider puts in it. A denial can answer any key statica reads for a request: the exact key, the index key, a precompressed sibling, the SPA shell, the custom 404 page, the metadata or the whole object a range request reads, or a guarded range read.
+Every origin response with status 403 to a GET or HEAD is a denial, whatever error code the provider puts in it. A denial can answer any key statica reads for a request: the exact key, the implicit extension key, the index key, a precompressed sibling, the SPA shell, the custom 404 page, the metadata or the whole object a range request reads, or a guarded range read.
 
 S3 providers also use 403 for requests they cannot authenticate. AWS, for example, answers an unknown access key or a signature mismatch with 403. As a result, wrong credentials, a bucket policy that denies the read and a missing `s3:ListBucket` permission (see [below](#aws-without-s3-listbucket)) look the same: all are logged with `error_class=origin_denied` and counted with `result="denied"`. With the default `errors.access_denied: not_found`, wrong credentials make every URL that reads the bucket answer 404, and `config check-origin` reports `access denied`.
 
@@ -33,7 +33,7 @@ flowchart TD
 
 A 403 says that the origin refused the read, not that the object does not exist. If statica treated it as an absence, a broken credential or bucket policy could look like a working site: the trailing-slash redirect, the SPA shell with status 200 for every URL, or the custom 404 page would hide the failure. So:
 
-- **No fallbacks.** Resolution stops at the denied key. No lookup of the index object, the SPA shell or the custom 404 page follows, and a denied precompressed sibling does not fall back to the canonical object.
+- **No fallbacks.** Resolution stops at the denied key. No lookup of the implicit extension key, the index object, the SPA shell or the custom 404 page follows, and a denied precompressed sibling does not fall back to the canonical object.
 - **No negative entry.** The memory cache records nothing for a denied key, so the next request asks the origin again, and restored access takes effect at once.
 - **The entry is removed.** When the 403 answers a shared fill, a revalidation or the metadata read of a HEAD or range request, statica also removes the entry it held for the key, whatever its kind.
 - **No stale service.** Once the origin answers 403 for a key, statica never serves a stored copy of it: `cache.stale_if_error` covers origin timeouts, throttling, transport errors and unclassified provider errors only.
@@ -64,7 +64,7 @@ errors:
 
 AWS S3 answers a GET or HEAD for a key that does not exist with 403 instead of 404 when the requester lacks the `s3:ListBucket` permission on the bucket (see the [GetObject permissions](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html) in the AWS documentation). Under the rules above, every missing URL then counts as a denial:
 
-- `/guide` no longer redirects to `/guide/`, because the denied exact key `guide` stops resolution before the index lookup;
+- `/guide` no longer serves `guide.html` or redirects to `/guide/`, because the denied exact key `guide` stops resolution before the next candidates;
 - the SPA fallback and the custom 404 page are never used;
 - every request for a missing URL is logged at `error` level as an origin failure, and, without a negative entry, reaches the origin each time;
 - a missing origin health key gives the result `denied`, and `statica config check-origin` reports `access denied` for a missing key.

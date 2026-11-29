@@ -62,9 +62,10 @@ func websiteConfig(t *testing.T, w config.WebsiteRedirects) *config.Config {
 
 func TestWebsiteRedirectAnswersBeforeConditionsAndRanges(t *testing.T) {
 	origin := &websiteOrigin{objects: map[string]storage.Metadata{
-		"old.html":       redirectObject("/new/"),
-		"old/index.html": redirectObject("/docs/#install"),
-		"page.html":      {Size: 4, ETag: `"page"`, ContentType: "text/html"},
+		"old.html":         redirectObject("/new/"),
+		"old/index.html":   redirectObject("/docs/#install"),
+		"moved/index.html": redirectObject("/docs/#install"),
+		"page.html":        {Size: 4, ETag: `"page"`, ContentType: "text/html"},
 	}}
 	var mu sync.Mutex
 	var observed []Observation
@@ -81,7 +82,8 @@ func TestWebsiteRedirectAnswersBeforeConditionsAndRanges(t *testing.T) {
 		{"ordinary", http.MethodGet, "/old.html?ref=feed", nil, "/new/?ref=feed"},
 		{"index", http.MethodGet, "/old/", nil, "/docs/#install"},
 		{"index query before fragment", http.MethodGet, "/old/?ref=feed", nil, "/docs/?ref=feed#install"},
-		{"index without trailing slash", http.MethodGet, "/old", nil, "/docs/#install"},
+		{"index without trailing slash", http.MethodGet, "/moved", nil, "/docs/#install"},
+		{"implicit extension before index", http.MethodGet, "/old?ref=feed", nil, "/new/?ref=feed"},
 		{"head", http.MethodHead, "/old.html", nil, "/new/"},
 		{"if-none-match", http.MethodGet, "/old.html", http.Header{"If-None-Match": {`"d41d8cd98f00b204e9800998ecf8427e"`}}, "/new/"},
 		{"if-match failing", http.MethodGet, "/old.html", http.Header{"If-Match": {`"other"`}}, "/new/"},

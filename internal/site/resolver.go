@@ -19,10 +19,11 @@ import (
 type Resolution string
 
 const (
-	ResolutionOrdinary Resolution = "ordinary"
-	ResolutionIndex    Resolution = "index"
-	ResolutionSPA      Resolution = "spa"
-	ResolutionNotFound Resolution = "not_found"
+	ResolutionOrdinary          Resolution = "ordinary"
+	ResolutionImplicitExtension Resolution = "implicit_extension"
+	ResolutionIndex             Resolution = "index"
+	ResolutionSPA               Resolution = "spa"
+	ResolutionNotFound          Resolution = "not_found"
 )
 
 // Request is one resolution. MetadataOnly makes a GET read the candidates
@@ -66,6 +67,7 @@ type Selection struct {
 type Resolver struct {
 	mapper     *Mapper
 	reader     storage.Reader
+	extension  string // implicit extension with its dot; empty when off
 	mode       string
 	encodings  []string
 	notFound   string
@@ -103,6 +105,13 @@ func NewResolver(cfg *config.Config, reader storage.Reader) (*Resolver, error) {
 		seen[coding] = true
 	}
 	r := &Resolver{mapper: mapper, reader: reader, mode: mode, encodings: encodings, notFound: cfg.NotFound, rangeReads: cfg.S3.Features.RangeReads}
+	switch cfg.ImplicitExtension {
+	case "", "off":
+	case "html", "htm":
+		r.extension = "." + cfg.ImplicitExtension
+	default:
+		return nil, errors.New("site resolver: invalid implicit extension")
+	}
 	for _, key := range []string{cfg.NotFound} {
 		if key != "" && (!relativeKey(key) || strings.HasSuffix(key, "/")) {
 			return nil, errors.New("site resolver: invalid fallback key")
@@ -200,6 +209,19 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (*Selection, error)
 		}
 		return nil, unacceptable(err, resolution)
 	}
+	if r.implicitCandidate(req.Target.Path) {
+		implicit, err := r.mapper.Map(req.Target.Path + r.extension)
+		if err != nil {
+			return nil, err
+		}
+		s, err := p.candidate(ctx, implicit)
+		if err == nil {
+			return finish(s, ResolutionImplicitExtension, http.StatusOK)
+		}
+		if !storage.IsKind(err, storage.NotFound) {
+			return nil, unacceptable(err, ResolutionImplicitExtension)
+		}
+	}
 	if !strings.HasSuffix(req.Target.Path, "/") {
 		index, err := r.mapper.Map(req.Target.Path + "/")
 		if err != nil {
@@ -254,6 +276,18 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (*Selection, error)
 	return finish(&Selection{}, ResolutionNotFound, http.StatusNotFound)
 }
 
+// implicitCandidate reports whether path, without a trailing slash, reads
+// the path with the implicit extension appended. A path that already ends
+// with the extension, ignoring case, names its page itself. The extension
+// turns /.well-known into a hidden segment: that page cannot exist.
+func (r *Resolver) implicitCandidate(path string) bool {
+	if r.extension == "" || strings.HasSuffix(path, "/") || hiddenPath(path+r.extension) {
+		return false
+	}
+	n := len(path) - len(r.extension)
+	return n < 0 || !strings.EqualFold(path[n:], r.extension)
+}
+
 func (r *Resolver) spaRoute(path string) bool {
 	if r.spa == nil {
 		return false
@@ -284,7 +318,7 @@ func (p *resolvePlan) candidate(ctx context.Context, logical Object) (*Selection
 	if p.logical[logical.Key] {
 		return nil, &storage.Error{Kind: storage.NotFound, Size: -1}
 	}
-	if len(p.logical) >= 4 {
+	if len(p.logical) >= 5 {
 		return nil, &storage.Error{Kind: storage.InvalidResponse, Size: -1}
 	}
 	p.logical[logical.Key] = true
@@ -395,7 +429,7 @@ func (p *resolvePlan) read(ctx context.Context, object Object) (*Selection, erro
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if !p.keys[object.Key] && len(p.keys) >= 12 {
+	if !p.keys[object.Key] && len(p.keys) >= 15 {
 		return nil, &storage.Error{Kind: storage.InvalidResponse, Size: -1}
 	}
 	p.keys[object.Key] = true
