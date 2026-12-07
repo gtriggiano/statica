@@ -10,7 +10,7 @@
     "docs:preview": "vitepress preview --host 127.0.0.1"
   },
   "devDependencies": {
-    "mermaid": "12.3.0",
+    "mermaid": "12.4.0",
     "playwright-core": "1.65.1",
     "vitepress": "1.6.4"
   },
