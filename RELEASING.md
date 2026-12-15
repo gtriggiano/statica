@@ -95,7 +95,7 @@ Actions → **Release** → **Run workflow** → choose the tag `vX.Y.Z` or `vX.
 ## Periodic maintenance
 
 - **Dependabot pull requests**: weekly, and monthly for the base image; versions newer than 7 days are not proposed, except for security updates. Review and merge them. `deps:` ones make the Release PR propose a patch release; `docs(deps-dev):` and `ci:` ones do not.
-- **Go version**: after each Go security release, open a `deps: bump Go to 1.27.N` pull request that updates `go.mod`. `README.md`, `CONTRIBUTING.md` and the quickstart also name the Go version, outside the version references that release-please updates.
+- **Go version**: after each Go security release, open a `deps: bump Go to 1.27.N` pull request that updates `go.mod` and every other mention of the Go version, which release-please does not update: `git grep -n -i -E 'go ?1\.[0-9]+\.[0-9]' -- ':!*.go'` lists them.
 - **Security workflow**: if `govulncheck` reports a reachable vulnerability in the latest release, fix it (usually with a `deps:` update) and release a patch. The image scan results are in the Security tab.
 - **Pinned tools**: the versions of `govulncheck`, `actionlint`, `zizmor`, GoReleaser and `syft` are Makefile variables that Dependabot does not update; the last three are also inputs of the workflows. Bump them together, by hand.
 - **Scorecard**: check the score and its alerts in the Security tab.
