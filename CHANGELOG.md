@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/gtriggiano/statica/compare/v1.3.0...v1.3.1) (2026-12-15)
+
+
+### Dependencies
+
+* bump aws-sdk-go-v2 s3 to 1.117.1 and related modules ([8c5b1b8](https://github.com/gtriggiano/statica/commit/8c5b1b8dd24d9dabbccb2876622b52fd89b98208))
+* bump Go to 1.27.5 and golang.org/x/net to 0.64.0 ([#47](https://github.com/gtriggiano/statica/issues/47)) ([caf5942](https://github.com/gtriggiano/statica/commit/caf59423f1a788a6e11a4ad05d33113132354a24))
+
 ## [1.3.0](https://github.com/gtriggiano/statica/compare/v1.2.1...v1.3.0) (2026-11-29)
 
 
