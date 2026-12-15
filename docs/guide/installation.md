@@ -6,7 +6,7 @@ Install **statica** from the container image, from a release archive, or by buil
 | --- | --- |
 | [Container image](#container-image) | linux/amd64, linux/arm64 |
 | [Release archive](#release-archive) | Linux and macOS, amd64 and arm64 |
-| [Build from source](#build-from-source) | Any platform with Go 1.27.4 or later |
+| [Build from source](#build-from-source) | Any platform with Go 1.27.5 or later |
 
 The commands on this page install the release that this documentation describes. Every release is listed on the [releases page](https://github.com/gtriggiano/statica/releases), and [Versioning](../reference/versioning.md) explains what a version number promises.
 
@@ -124,7 +124,7 @@ Each archive also has an SPDX software bill of materials, `statica_<version>_<os
 
 ## Build from source
 
-You need Go 1.27.4 or later, Git and Make:
+You need Go 1.27.5 or later, Git and Make:
 
 ```sh
 git clone https://github.com/gtriggiano/statica.git
